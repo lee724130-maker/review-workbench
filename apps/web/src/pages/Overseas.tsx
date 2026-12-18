@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, insights } from '../api';
 import { NasdaqChart } from '../components/Charts';
 
 export default function Overseas() {
   const [data, setData] = useState<{ indices: any[]; sectors: any[] }>({ indices: [], sectors: [] });
-  useEffect(() => { api('/overseas').then(setData).catch(() => {}); }, []);
+  const [diff, setDiff] = useState<any>(null);
+  const [lead, setLead] = useState<any>(null);
+  useEffect(() => {
+    api('/overseas').then(setData).catch(() => {});
+    insights.platformDiff().then(setDiff).catch(() => {});
+    insights.leadLag().then(setLead).catch(() => {});
+  }, []);
 
   return <>
     <div className="vhead">
@@ -41,6 +47,34 @@ export default function Overseas() {
         <span className="num">{s.code}</span>
       </div>)}
     </div>
+    <div className="panel" style={{ marginTop: 18 }}>
+      <h2>海内外报道口径差 <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>跨平台对齐</span></h2>
+      <div className="cap">同一题材在海外平台与国内平台的报道占比。海外主导的题材，往往受外盘驱动更明显。</div>
+      <table className="tbl">
+        <thead><tr><th>题材</th><th>海外占比</th><th>国内</th><th>海外</th><th>判断</th></tr></thead>
+        <tbody>{diff?.topics?.slice(0, 8).map((t: any) => <tr key={t.name}>
+          <td style={{ fontWeight: 500 }}>{t.name}</td>
+          <td className="barcell"><div className="minibar"><i style={{ width: `${t.overseasPct}%`, background: t.color }} /></div></td>
+          <td>{t.domestic}</td><td>{t.overseas}</td><td>{t.tag}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+
+    <div className="panel">
+      <h2>海外领先滞后 <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>谁先说话</span></h2>
+      <div className="cap">同一题材海外源与国内源最早资讯的时间差。海外领先，意味着国内开盘前已有可参考的先行信号。</div>
+      <table className="tbl">
+        <thead><tr><th>题材</th><th>海外首发</th><th>国内首发</th><th>时差</th><th>结论</th></tr></thead>
+        <tbody>{lead?.rows?.slice(0, 8).map((r: any) => <tr key={r.name}>
+          <td style={{ fontWeight: 500 }}>{r.name}</td>
+          <td style={{ fontSize: 10.5, color: 'var(--muted)' }}>{r.overseasFirst?.slice(5, 16).replace('T', ' ')}</td>
+          <td style={{ fontSize: 10.5, color: 'var(--muted)' }}>{r.domesticFirst?.slice(5, 16).replace('T', ' ')}</td>
+          <td>{r.lagHours > 0 ? '+' : ''}{r.lagHours} h</td>
+          <td style={{ color: r.verdict === '海外领先' ? 'var(--blue)' : 'var(--ink2)' }}>{r.verdict}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+
     <p className="disclaimer">数据来自公开接口，仅用于辅助复盘与记录，不构成任何投资建议。决策与责任在人。</p>
   </>;
 }

@@ -6,6 +6,7 @@ import { ENTITIES, LedgerRun, TradeDay } from './entities';
 import { seed } from './seed';
 import { ReviewModule, ReviewService } from './modules/review/review.controller';
 import { IntelligenceModule } from './modules/intelligence/intelligence.controller';
+import { InsightsModule } from './modules/insights/insights.controller';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -67,6 +68,7 @@ export class RunController {
     TypeOrmModule.forFeature([LedgerRun, TradeDay]),
     ReviewModule,
     IntelligenceModule,
+    InsightsModule,
   ],
   controllers: [RunController],
   providers: [],

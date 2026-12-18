@@ -1,23 +1,57 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, insights } from '../api';
+import { Tag } from 'antd';
 
 const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
 
 export default function Simple({ kind, agents = [], go }: { kind: string; agents?: any[]; go?: (id: string) => void }) {
   const [risks, setRisks] = useState<any[]>([]);
-  useEffect(() => { if (kind === 'risk') api('/risk').then(setRisks).catch(() => {}); }, [kind]);
+  const [factors, setFactors] = useState<any>(null);
+  const [radar, setRadar] = useState<any>(null);
+  useEffect(() => {
+    if (kind === 'risk') api('/risk').then(setRisks).catch(() => {});
+    if (kind === 'risk') insights.riskRadar().then(setRadar).catch(() => {});
+    if (kind === 'factors') insights.newsFactors().then(setFactors).catch(() => {});
+  }, [kind]);
 
   if (kind === 'factors') return <>
-    <div className="vhead"><div className="crumb">afa 因子复盘工作台 / <b>因子挖掘组</b></div><h1>因子挖掘组</h1><p>主动挖掘：从热点族与身位关系里找可复用的结构因子。</p></div>
-    <div className="cards"><div className="agent-card" onClick={() => go?.('timeline')}><div className="ai" style={{ background: '#2f6fd0' }}>挖</div><div className="body"><div className="title">主动挖掘</div><div className="desc">从 11 日行情待征与多层交叉中，提取可回看、可对齐的因子。</div></div><div className="go">›</div></div></div>
+    <div className="vhead"><div className="crumb">afa 因子复盘工作台 / <b>因子挖掘组</b></div><h1>因子挖掘组</h1><p>主动挖掘：从热点族与身位关系里找可复用的结构因子。下方接入 14 平台资讯的关键词频次突变，作为因子的领先输入。</p></div>
+    <div className="cards"><div className="agent-card" onClick={() => go?.('timeline')}><div className="ai" style={{ background: '#2f6fd0' }}>挖</div><div className="body"><div className="title">主动挖掘 · 时序地位图</div><div className="desc">从行情待征与多层交叉中，提取可回看、可对齐的因子。</div></div><div className="go">›</div></div></div>
+    <div className="panel" style={{ marginTop: 16 }}>
+      <h2>资讯因子突变</h2>
+      <p className="cap">{factors ? `${factors.recent} vs ${factors.prev} 的关键词提及频次环比。骤增题材往往是资金注意力的领先信号。` : '正在读取资讯因子…'}</p>
+      {factors && <table className="tbl">
+        <thead><tr><th>因子</th><th>今日</th><th>昨日</th><th>环比</th><th>信号</th><th style={{ width: '28%' }}>强度</th></tr></thead>
+        <tbody>{factors.factors.slice(0, 8).map((f: any) => <tr key={f.name}>
+          <td style={{ fontWeight: 500 }}>{f.name}</td><td>{f.today}</td><td>{f.before}</td>
+          <td style={{ color: f.delta >= 50 ? 'var(--red)' : f.delta <= -50 ? 'var(--green)' : 'var(--muted)' }}>{f.delta > 0 ? '+' : ''}{f.delta}%</td>
+          <td><Tag color={f.signal === '骤增' ? 'red' : f.signal === '退潮' ? 'green' : 'default'}>{f.signal}</Tag></td>
+          <td className="barcell"><div className="minibar"><i style={{ width: `${f.strength}%`, background: f.color }} /></div></td>
+        </tr>)}</tbody>
+      </table>}
+      <div className="actions"><button className="btn" onClick={() => go?.('mining')}>查看完整深挖分析 →</button></div>
+    </div>
   </>;
 
   if (kind === 'risk') return <>
-    <div className="vhead"><div className="crumb">afa 因子复盘工作台 / <b>一键风险扫描</b></div><h1>一键风险扫描</h1><p>跟踪仓全量，立案 / 监管 / 公告风险集中提示。</p></div>
-    <div className="panel"><h2>扫描结果</h2><div className="cap">全市场逐只过一遍，命中项按严重度排序。</div>
+    <div className="vhead"><div className="crumb">afa 因子复盘工作台 / <b>一键风险扫描</b></div><h1>一键风险扫描</h1><p>两层扫描：持仓侧的立案/监管/公告风险 + 资讯侧的负面信号雷达，后者来自 14 个平台的实时资讯。</p></div>
+    <div className="panel"><h2>持仓风险 · 扫描结果</h2><div className="cap">全市场逐只过一遍，命中项按严重度排序。</div>
       {risks.map(r => <div className="barrow" key={r.id} style={{ gridTemplateColumns: '40px 160px 1fr' }}>
         <span className="pct" style={{ color: `var(--${r.color})` }}>{r.level}</span><span className="lbl">{r.title}</span><span>{r.detail}</span>
       </div>)}
+    </div>
+    <div className="panel">
+      <h2>资讯风险雷达</h2>
+      <div className="cap">从最新资讯里识别制裁、立案、监管、减持等负面信号，按严重度聚合。点开可看原文。</div>
+      {radar && radar.levels.map((lv: any) => lv.count > 0 && <div key={lv.level} style={{ marginBottom: 14 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 500, color: lv.color, marginBottom: 6 }}>{lv.level}风险 · {lv.count} 条</div>
+        {lv.items.slice(0, 5).map((n: any) => <div key={n.id} style={{ padding: '7px 0', borderBottom: '1px solid var(--line2)' }}>
+          {n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontSize: 11.5, textDecoration: 'none' }}>{n.title} ↗</a>
+            : <span style={{ color: 'var(--ink)', fontSize: 11.5 }}>{n.title}</span>}
+          <div style={{ fontSize: 9.5, color: 'var(--muted)', marginTop: 2 }}>{n.signal} · {n.source}</div>
+        </div>)}
+      </div>)}
+      <div className="actions"><button className="btn" onClick={() => go?.('mining')}>查看完整风险分析 →</button></div>
     </div>
   </>;
 

@@ -147,6 +147,41 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 .runlog div b{color:var(--green);font-weight:500;margin-right:6px}
 .disclaimer{font-size:10.5px;color:var(--muted);border-top:1px solid var(--line2);margin-top:22px;padding-top:12px}
 
+/* 资讯深挖 */
+.mining-grid{max-width:1000px}
+.thread-list{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.thread-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.thread-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.thread-name{font-size:13px;font-weight:500}
+.thread-meta{font-size:10.5px;color:var(--muted)}
+.thread-line{display:flex;gap:8px;flex-wrap:wrap}
+.thread-node{display:flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:7px;
+  padding:6px 10px;cursor:pointer;background:var(--panel);font-size:10.5px;color:var(--ink2)}
+.thread-node:hover{border-color:var(--red)}
+.thread-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+.thread-date{font-variant-numeric:tabular-nums}
+.thread-stage{color:var(--ink)}
+.thread-count{color:var(--muted)}
+.evidence-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.evidence-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.evidence-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.evidence-name{font-size:13px;font-weight:500;border-left:3px solid;padding-left:8px}
+.evidence-count{font-size:10px;color:var(--muted)}
+.evidence-logic{font-size:10.5px;color:var(--muted);line-height:1.5;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line2)}
+.evidence-item{padding:7px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.evidence-item:hover .evidence-title{color:var(--blue)}
+.evidence-title{display:block;font-size:11.5px;line-height:1.5;color:var(--ink)}
+.evidence-src{display:block;font-size:9.5px;color:var(--muted);margin-top:2px}
+.brief-section{margin:14px 0}
+.brief-title{font-size:12.5px;font-weight:500;padding:6px 10px;background:var(--panel);border-radius:6px;margin-bottom:6px}
+.brief-title span{font-size:10px;color:var(--muted);font-weight:400;margin-left:6px}
+.brief-point{display:flex;align-items:baseline;gap:7px;padding:6px 10px;font-size:11.5px;color:var(--ink2);
+  cursor:pointer;border-bottom:1px solid var(--line2);line-height:1.5}
+.brief-point:hover{background:var(--panel)}
+.brief-dot{width:4px;height:4px;border-radius:50%;background:var(--red);flex:0 0 4px;margin-top:6px}
+.brief-src{margin-left:auto;font-size:9.5px;color:var(--muted);white-space:nowrap}
+.mining-grid .barrow{grid-template-columns:120px 1fr 50px 50px 46px}
+
 /* 多源平台管理 */
 .source-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-top:1px solid var(--line2);
   background:var(--panel);font-size:11.5px;color:var(--ink2);cursor:pointer;user-select:none}

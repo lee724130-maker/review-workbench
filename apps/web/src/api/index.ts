@@ -51,6 +51,19 @@ export const intel = {
   readAll: () => fetch(`${BASE}/api/intel/alerts/read-all`, { method: 'POST' }).then(r => r.json()),
 };
 
+export const insights = {
+  overview: () => api('/insights/overview'),
+  topicHeat: () => api('/insights/topic-heat'),
+  riskRadar: () => api('/insights/risk-radar'),
+  platformDiff: () => api('/insights/platform-diff'),
+  attributionEvidence: (date?: string) => api(`/insights/attribution-evidence${date ? '?date=' + encodeURIComponent(date) : ''}`),
+  dailyBrief: () => api('/insights/daily-brief'),
+  topicEvidence: (topic: string) => api(`/insights/topic-evidence?topic=${encodeURIComponent(topic)}`),
+  newsFactors: () => api('/insights/news-factors'),
+  eventThreads: () => api('/insights/event-threads'),
+  leadLag: () => api('/insights/lead-lag'),
+};
+
 export const endpoints = {
   days: '/days', overview: '/overview', agents: '/agents',
   attributions: '/attributions', topics: '/topics', timeline: '/timeline',
