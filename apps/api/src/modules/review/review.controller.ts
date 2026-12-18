@@ -1,4 +1,4 @@
-import { Controller, Get, Injectable, Module } from '@nestjs/common';
+import { Controller, Get, Query, Injectable, Module } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -22,64 +22,75 @@ export class ReviewService {
     @InjectRepository(LedgerRun) private runRepo: Repository<LedgerRun>,
   ) {}
 
-  private async latestDay() {
-    const d = await this.dayRepo.find({ order: { date: 'DESC' }, take: 1 });
-    return d[0];
+  private async resolveDay(date?: string) {
+    if (date) {
+      const d = await this.dayRepo.findOne({ where: { date } });
+      if (d) return d;
+    }
+    const list = await this.dayRepo.find({ order: { date: 'DESC' }, take: 1 });
+    return list[0];
+  }
+
+  async getDays() {
+    return this.dayRepo.find({ order: { date: 'DESC' } });
   }
 
   async getAgents() {
     return this.agentRepo.find({ where: { enabled: true }, order: { sort: 'ASC' } });
   }
 
-  async getOverview() {
-    return {
-      agents: await this.getAgents(),
-      day: await this.latestDay(),
-    };
+  async getOverview(date?: string) {
+    const day = await this.resolveDay(date);
+    const days = await this.getDays();
+    return { agents: await this.getAgents(), day, days };
   }
 
-  async getAttributions() {
-    const day = await this.latestDay();
+  async getAttributions(date?: string) {
+    const day = await this.resolveDay(date);
     return this.attrRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async getTopics() {
-    const day = await this.latestDay();
+  async getTopics(date?: string) {
+    const day = await this.resolveDay(date);
     const list = await this.topicRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
     for (const t of list) t.timelines = await this.timelineRepo.find({ where: { topicId: t.id } });
     return list;
   }
 
-  async getTimeline() {
-    const topics = await this.getTopics();
+  async getTimeline(date?: string) {
+    const topics = await this.getTopics(date);
     return topics.flatMap(t => t.timelines.map(x => ({ ...x, topicName: t.name })));
   }
 
-  async getAttention() {
-    const day = await this.latestDay();
+  async getAttention(date?: string) {
+    const day = await this.resolveDay(date);
     return this.newsRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async getOverseas() {
-    const day = await this.latestDay();
+  async getOverseas(date?: string) {
+    const day = await this.resolveDay(date);
     return {
       indices: await this.indexRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } }),
       sectors: await this.sectorRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } }),
     };
   }
 
-  async getRisk() {
-    const day = await this.latestDay();
+  async getRisk(date?: string) {
+    const day = await this.resolveDay(date);
     return this.riskRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async getFactors() {
-    const day = await this.latestDay();
+  async getFactors(date?: string) {
+    const day = await this.resolveDay(date);
     return this.factorRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async getLedger() {
-    return this.runRepo.find({ order: { id: 'DESC' }, take: 20 });
+  async getLedger(date?: string) {
+    const qb = this.runRepo.createQueryBuilder('r')
+      .leftJoinAndSelect('r.tradeDay', 'd')
+      .orderBy('r.id', 'DESC').take(50);
+    if (date) qb.where('d.date = :date', { date });
+    return qb.getMany();
   }
 }
 
@@ -87,16 +98,17 @@ export class ReviewService {
 export class ReviewController {
   constructor(private readonly svc: ReviewService) {}
 
-  @Get('overview') overview() { return this.svc.getOverview(); }
+  @Get('days') days() { return this.svc.getDays(); }
+  @Get('overview') overview(@Query('date') date?: string) { return this.svc.getOverview(date); }
   @Get('agents') agents() { return this.svc.getAgents(); }
-  @Get('attributions') attributions() { return this.svc.getAttributions(); }
-  @Get('topics') topics() { return this.svc.getTopics(); }
-  @Get('timeline') timeline() { return this.svc.getTimeline(); }
-  @Get('attention') attention() { return this.svc.getAttention(); }
-  @Get('overseas') overseas() { return this.svc.getOverseas(); }
-  @Get('risk') risk() { return this.svc.getRisk(); }
-  @Get('factors') factors() { return this.svc.getFactors(); }
-  @Get('ledger') ledger() { return this.svc.getLedger(); }
+  @Get('attributions') attributions(@Query('date') date?: string) { return this.svc.getAttributions(date); }
+  @Get('topics') topics(@Query('date') date?: string) { return this.svc.getTopics(date); }
+  @Get('timeline') timeline(@Query('date') date?: string) { return this.svc.getTimeline(date); }
+  @Get('attention') attention(@Query('date') date?: string) { return this.svc.getAttention(date); }
+  @Get('overseas') overseas(@Query('date') date?: string) { return this.svc.getOverseas(date); }
+  @Get('risk') risk(@Query('date') date?: string) { return this.svc.getRisk(date); }
+  @Get('factors') factors(@Query('date') date?: string) { return this.svc.getFactors(date); }
+  @Get('ledger') ledger(@Query('date') date?: string) { return this.svc.getLedger(date); }
 }
 
 @Module({

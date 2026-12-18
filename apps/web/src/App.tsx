@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { HashRouter, useNavigate, useLocation } from 'react-router-dom';
-import { api, saveSession } from './api';
+import { api, saveSession, setApiDate, getApiDate } from './api';
 import Overview from './pages/Overview';
 import Themes from './pages/Themes';
 import Timeline from './pages/Timeline';
@@ -9,7 +9,9 @@ import Overseas from './pages/Overseas';
 import Sentiment from './pages/Sentiment';
 import Premarket from './pages/Premarket';
 import Source from './pages/Source';
+import Ledger from './pages/Ledger';
 import Simple from './pages/Simple';
+import SearchBox from './components/SearchBox';
 import { message, Modal } from 'antd';
 
 const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
@@ -22,12 +24,13 @@ const NAV = [
   { id: 'risk', name: '一键风险扫描', cnt: '', note: '跟踪仓全量，立案/监管' },
   { id: 'company', name: '上市公司调研', cnt: '', note: '穿透到环节：产品、客...' },
   { id: 'chain', name: '产业链挖掘', cnt: '', note: '上下游链条定位 全链...' },
+  { id: 'ledger', name: '复盘账本', cnt: '', note: '逐日归档，可回看的账' },
 ];
 
 const PAGE_NAMES: Record<string, string> = {
   premarket: '盘前态势组', overview: '复盘归因组', factors: '因子挖掘组',
   attention: '今日注意力', risk: '一键风险扫描', company: '上市公司调研',
-  chain: '产业链挖掘', themes: '五档归因占比', timeline: '时序地位图',
+  chain: '产业链挖掘', ledger: '复盘账本', themes: '五档归因占比', timeline: '时序地位图',
   overseas: '海外观察员', sentiment: '今日情绪天气', source: '传播脉络', agents: 'agent 接入',
 };
 
@@ -36,7 +39,8 @@ type ChromeProps = {
   onBack: () => void; onForward: () => void;
   onRefresh: () => void; refreshing: boolean;
   recording: boolean; recElapsed: number; onToggleRecord: () => void;
-  onShare: () => void;
+  onShare: () => void; onGo: (r: string) => void;
+  days: any[]; selectedDate: string; onSelectDate: (d: string) => void;
 };
 
 function Chrome(p: ChromeProps) {
@@ -47,6 +51,10 @@ function Chrome(p: ChromeProps) {
     <div className="icon-btn" onClick={p.onBack} title="后退"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 3L5 8l5 5" /></svg></div>
     <div className="icon-btn" onClick={p.onForward} title="前进"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M6 3l5 5-5 5" /></svg></div>
     <div className="url"><span className="lock" /><span>用workbuddy做了一个复盘工作台</span></div>
+    <SearchBox onGo={p.onGo} />
+    <select className="date-select" value={p.selectedDate} onChange={e => p.onSelectDate(e.target.value)} title="切换复盘交易日">
+      {p.days.map(d => <option key={d.id} value={d.date}>{d.date}</option>)}
+    </select>
     <div className={`icon-btn ${p.refreshing ? 'spin' : ''}`} onClick={p.onRefresh} title="刷新当前页数据">
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M13 6A5.5 5.5 0 1 0 13.4 10" /><path d="M13 2v4h-4" /></svg>
     </div>
@@ -64,6 +72,8 @@ function Shell() {
   const loc = useLocation();
   const current = loc.pathname.replace('/', '') || 'overview';
   const [agents, setAgents] = useState<any[]>([]);
+  const [days, setDays] = useState<any[]>([]);
+  const [selectedDate, setSelectedDate] = useState('');
   const [collapsed, setCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -76,7 +86,13 @@ function Shell() {
   const idx = (window.history.state && window.history.state.idx) || 0;
 
   const loadAgents = () => api('/agents').then(setAgents).catch(e => message.error('后端连接失败：' + e.message));
-  useEffect(() => { loadAgents(); }, []);
+  useEffect(() => {
+    loadAgents();
+    api('/days').then((ds: any[]) => {
+      setDays(ds);
+      if (ds.length) { setSelectedDate(ds[0].date); setApiDate(ds[0].date); }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!recording) return;
@@ -95,23 +111,18 @@ function Shell() {
     nav('/' + id);
   };
 
-  const toggleSidebar = () => {
-    setCollapsed(c => !c);
-    recordEvent('操作', '切换侧栏');
+  const onSelectDate = (d: string) => {
+    setSelectedDate(d); setApiDate(d);
+    recordEvent('操作', '切换交易日 ' + d);
+    setRefreshKey(k => k + 1);
+    message.success(`已切换到 ${d} 的复盘数据`);
   };
 
-  const onBack = () => {
-    if (idx <= 0) return message.info('已经是第一页');
-    recordEvent('导航', '后退'); nav(-1);
-  };
-  const onForward = () => {
-    recordEvent('导航', '前进'); nav(1);
-  };
+  const toggleSidebar = () => { setCollapsed(c => !c); recordEvent('操作', '切换侧栏'); };
+  const onBack = () => { if (idx <= 0) return message.info('已经是第一页'); recordEvent('导航', '后退'); nav(-1); };
+  const onForward = () => { recordEvent('导航', '前进'); nav(1); };
   const onRefresh = () => {
-    setRefreshing(true);
-    recordEvent('操作', '刷新页面');
-    loadAgents();
-    setRefreshKey(k => k + 1);
+    setRefreshing(true); recordEvent('操作', '刷新页面'); loadAgents(); setRefreshKey(k => k + 1);
     setTimeout(() => { setRefreshing(false); message.success('当前页数据已刷新'); }, 600);
   };
 
@@ -119,38 +130,27 @@ function Shell() {
     if (!recording) {
       setRecStart(new Date().toISOString()); setRecElapsed(0); recEvents.current = [];
       recordingRef.current = true; setRecording(true);
-      message.info('开始录制本次复盘会话，页面访问与操作将被记录');
-      return;
+      message.success('开始录制复盘会话'); return;
     }
     recordingRef.current = false; setRecording(false);
-    const finishedAt = new Date().toISOString();
-    const events = [...recEvents.current];
+    const finished = new Date().toISOString();
     try {
-      const res: any = await saveSession({ startedAt: recStart, finishedAt, events });
-      setResultModal({
-        title: '复盘会话已归档',
-        lines: [
-          `会话编号：#${res.sessionId}`,
-          `本次时长：${res.durationSec} 秒`,
-          `记录事件：${events.length} 条（页面访问 / 导航 / 刷新 / 侧栏操作）`,
-          events.length ? `轨迹：${events.slice(0, 8).map(e => `${e.t} ${e.action}「${e.page}」`).join('；')}` : '轨迹：本次未产生页面操作',
-          '已写入后端账本 ledger_runs（status=session），可回看。',
-        ],
-      });
-    } catch (e: any) {
-      setResultModal({ title: '复盘会话结束（未保存）', lines: [`本次时长：${Math.round((new Date(finishedAt).getTime() - new Date(recStart).getTime()) / 1000)} 秒`, `记录事件：${events.length} 条`, '后端未连接，会话未写入账本。'] });
-    }
+      const res: any = await saveSession({ startedAt: recStart, finishedAt: finished, events: recEvents.current.slice() });
+      setResultModal({ title: '复盘会话已归档', lines: [
+        `账本编号：#${res.sessionId}`,
+        `本次时长：${res.durationSec} 秒`,
+        `操作事件：${recEvents.current.length} 条`,
+        `交易日：${getApiDate() || '最新'}`,
+        '可在左侧「复盘账本」中回看本次会话。',
+      ]});
+    } catch (e: any) { message.error('归档失败：' + e.message); }
   };
 
-  const onShare = async () => {
+  const onShare = () => {
     const url = window.location.href;
-    try {
-      await navigator.clipboard.writeText(url);
-      message.success('当前页链接已复制到剪贴板');
-    } catch {
-      Modal.info({ title: '复制分享链接', content: url, okText: '知道了' });
-    }
-    recordEvent('操作', '分享链接');
+    navigator.clipboard?.writeText(url)
+      .then(() => message.success('当前页链接已复制'))
+      .catch(() => Modal.info({ title: '当前页链接', content: url }));
   };
 
   let page: React.ReactNode;
@@ -162,6 +162,7 @@ function Shell() {
     case 'overseas': page = <Overseas />; break;
     case 'sentiment': page = <Sentiment />; break;
     case 'source': page = <Source />; break;
+    case 'ledger': page = <Ledger refreshKey={refreshKey} />; break;
     case 'agents': page = <Simple kind="agents" agents={agents} go={go} />; break;
     case 'premarket': page = <Premarket go={go} />; break;
     case 'factors': page = <Simple kind="factors" go={go} />; break;
@@ -178,7 +179,8 @@ function Shell() {
         onBack={onBack} onForward={onForward}
         onRefresh={onRefresh} refreshing={refreshing}
         recording={recording} recElapsed={recElapsed} onToggleRecord={onToggleRecord}
-        onShare={onShare}
+        onShare={onShare} onGo={go}
+        days={days} selectedDate={selectedDate} onSelectDate={onSelectDate}
       />
       <div className="app-body">
         <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
@@ -189,7 +191,7 @@ function Shell() {
           </div>
           <nav className="nav">
             {NAV.map((n, i) => <div key={n.id} className={`nav-item ${current === n.id ? 'active' : ''}`} onClick={() => go(n.id)}>
-              <span className="ni" style={{ background: ICON_COLORS[i % 8] }}>{n.name[0]}</span>
+              <span className="ni" style={{ background: ICON_COLORS[i % ICON_COLORS.length] }}>{n.name[0]}</span>
               <span className="txt">{n.name}{n.note && <div style={{ fontSize: 10, color: 'var(--muted)' }}>{n.note}</div>}</span>
               <span className="cnt">{n.cnt}</span>
             </div>)}

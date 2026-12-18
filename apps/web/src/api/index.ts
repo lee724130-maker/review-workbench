@@ -1,7 +1,16 @@
 const BASE = 'http://127.0.0.1:3001';
 
+let globalDate: string | null = null;
+export function setApiDate(date: string | null) { globalDate = date; }
+export function getApiDate() { return globalDate; }
+
+function withDate(path: string) {
+  if (!globalDate) return path;
+  return path + (path.includes('?') ? '&' : '?') + 'date=' + encodeURIComponent(globalDate);
+}
+
 export async function api<T = any>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}/api${path}`);
+  const res = await fetch(`${BASE}/api${withDate(path)}`);
   if (!res.ok) throw new Error(`API ${path} failed: ${res.status}`);
   return res.json();
 }
@@ -21,14 +30,8 @@ export async function saveSession(payload: { startedAt: string; finishedAt: stri
 }
 
 export const endpoints = {
-  overview: '/overview',
-  agents: '/agents',
-  attributions: '/attributions',
-  topics: '/topics',
-  timeline: '/timeline',
-  attention: '/attention',
-  overseas: '/overseas',
-  risk: '/risk',
-  factors: '/factors',
-  ledger: '/ledger',
+  days: '/days', overview: '/overview', agents: '/agents',
+  attributions: '/attributions', topics: '/topics', timeline: '/timeline',
+  attention: '/attention', overseas: '/overseas', risk: '/risk',
+  factors: '/factors', ledger: '/ledger',
 };
