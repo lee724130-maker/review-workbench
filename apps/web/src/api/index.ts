@@ -29,6 +29,23 @@ export async function saveSession(payload: { startedAt: string; finishedAt: stri
   return res.json();
 }
 
+export const intel = {
+  feed: (limit = 60, category?: string) => api(`/intel/feed?limit=${limit}${category ? '&category=' + encodeURIComponent(category) : ''}`),
+  fetch: () => fetch(`${BASE}/api/intel/fetch`, { method: 'POST' }).then(r => r.json()),
+  watchlist: () => api('/intel/watchlist'),
+  addWatch: (keyword: string, type = '题材', note = '') => fetch(`${BASE}/api/intel/watch`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keyword, type, note }),
+  }).then(r => r.json()),
+  toggleWatch: (id: number, enabled: boolean) => fetch(`${BASE}/api/intel/watch/${id}/toggle`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
+  }).then(r => r.json()),
+  removeWatch: (id: number) => fetch(`${BASE}/api/intel/watch/${id}/remove`, { method: 'POST' }).then(r => r.json()),
+  alerts: (limit = 50) => api(`/intel/alerts?limit=${limit}`),
+  unread: () => api('/intel/alerts/unread'),
+  readAlert: (id: number) => fetch(`${BASE}/api/intel/alerts/${id}/read`, { method: 'POST' }).then(r => r.json()),
+  readAll: () => fetch(`${BASE}/api/intel/alerts/read-all`, { method: 'POST' }).then(r => r.json()),
+};
+
 export const endpoints = {
   days: '/days', overview: '/overview', agents: '/agents',
   attributions: '/attributions', topics: '/topics', timeline: '/timeline',

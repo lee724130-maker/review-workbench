@@ -1,0 +1,35 @@
+import { Controller, Get, Post, Body, Query, Param, Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { NewsFeed, WatchItem, Alert } from '../../entities';
+import { IntelligenceService } from './intelligence.service';
+
+@Controller('api/intel')
+export class IntelligenceController {
+  constructor(private readonly svc: IntelligenceService) {}
+
+  @Get('feed') feed(@Query('limit') limit?: string, @Query('category') category?: string) {
+    return this.svc.getFeed(Number(limit) || 60, category);
+  }
+  @Post('fetch') fetch() { return this.svc.fetchOnce(); }
+
+  @Get('watchlist') watchlist() { return this.svc.getWatchlist(); }
+  @Post('watch') addWatch(@Body() b: { keyword: string; type?: string; note?: string }) {
+    return this.svc.addWatch(b.keyword.trim(), b.type || '题材', b.note || '');
+  }
+  @Post('watch/:id/toggle') toggle(@Param('id') id: number, @Body() b: { enabled: boolean }) {
+    return this.svc.toggleWatch(Number(id), b.enabled);
+  }
+  @Post('watch/:id/remove') remove(@Param('id') id: number) { return this.svc.removeWatch(Number(id)); }
+
+  @Get('alerts') alerts(@Query('limit') limit?: string) { return this.svc.getAlerts(Number(limit) || 50); }
+  @Get('alerts/unread') unread() { return this.svc.unreadCount().then(n => ({ count: n })); }
+  @Post('alerts/:id/read') read(@Param('id') id: number) { return this.svc.readAlert(Number(id)); }
+  @Post('alerts/read-all') readAll() { return this.svc.readAllAlerts(); }
+}
+
+@Module({
+  imports: [TypeOrmModule.forFeature([NewsFeed, WatchItem, Alert])],
+  controllers: [IntelligenceController],
+  providers: [IntelligenceService],
+})
+export class IntelligenceModule {}

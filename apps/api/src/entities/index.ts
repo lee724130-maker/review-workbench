@@ -147,5 +147,43 @@ export class LedgerRun {
   @CreateDateColumn({ name: 'created_at' }) createdAt: Date;
 }
 
+@Entity('news_feed')
+export class NewsFeed {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ type: 'text' }) title: string;
+  @Column({ type: 'text', nullable: true }) url: string;
+  @Column({ nullable: true }) source: string;
+  @Column({ name: 'published_at', nullable: true }) publishedAt: string;
+  @Column({ type: 'text', nullable: true }) summary: string;
+  @Column({ nullable: true }) category: string;
+  @Column({ type: 'text', nullable: true }) tags: string;
+  @Column({ name: 'matched_watch', type: 'text', nullable: true }) matchedWatch: string;
+  @Column({ name: 'is_read', default: false }) isRead: boolean;
+  @Column({ name: 'created_at' }) createdAt: string;
+  @Column({ name: 'dedupe_key', unique: true, nullable: true }) dedupeKey: string;
+}
+
+@Entity('watchlist')
+export class WatchItem {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() keyword: string;
+  @Column({ default: '题材' }) type: string;
+  @Column({ nullable: true }) note: string;
+  @Column({ default: true }) enabled: boolean;
+  @Column({ name: 'created_at' }) createdAt: string;
+}
+
+@Entity('alerts')
+export class Alert {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'news_id' }) newsId: number;
+  @Column({ name: 'watch_id' }) watchId: number;
+  @Column() keyword: string;
+  @Column({ type: 'text' }) title: string;
+  @Column({ name: 'created_at' }) createdAt: string;
+  @Column({ name: 'is_read', default: false }) isRead: boolean;
+}
+
 export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
-  NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun];
+  NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun,
+  NewsFeed, WatchItem, Alert];
