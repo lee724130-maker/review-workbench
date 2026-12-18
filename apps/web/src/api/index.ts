@@ -1,4 +1,9 @@
-const BASE = 'http://127.0.0.1:3001';
+// API 基址：开发环境直连本地后端 3001；生产环境走同域 /api（Nginx 反向代理到后端容器）。
+// 也可通过 VITE_API_BASE 显式覆盖（例如前后端分离部署时填 https://api.example.com）。
+const fromEnv = (import.meta as any).env?.VITE_API_BASE as string | undefined;
+const BASE: string = fromEnv
+  ? fromEnv.replace(/\/$/, '')
+  : (import.meta.env && import.meta.env.PROD ? '' : 'http://127.0.0.1:3001');
 
 let globalDate: string | null = null;
 export function setApiDate(date: string | null) { globalDate = date; }

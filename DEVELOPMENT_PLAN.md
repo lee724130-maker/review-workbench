@@ -191,3 +191,17 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **数据质量修复**：过滤 RSS 误带的 2018 年旧闻（近30天窗口），否则跨日因子与领先滞后出现 -72130h 荒谬值。
 - **前端**：新页 Mining.tsx（六标签：热度/因子/事件/证据/简报/分歧），侧栏"资讯深挖"入口，情报页"深挖分析→"按钮形成闭环；归因组、盘前态势、今日注意力、风险扫描、因子挖掘、海外观察员六个页面各自接入对应分析结果，结论均可点开看原始资讯。
 - **验证**：build 通过；实测 AI与大模型 91条/15源热度第一、美股与美联储环比+500%、AI题材海外领先33h；CDP 逐标签切换验证六视图数据齐全；截图 mining-heat.png / mining-tab-3.png 布局正常。
+
+## 12. P0 部署代码就绪（未实际部署）
+
+用户确认：已有国内服务器、有域名、今天不急着上线，先把代码脚本备好推 GitHub，下次给资料再正式上线。本轮完成：
+
+- **前端 API 地址改造**：`apps/web/src/api/index.ts` 的 BASE 从写死 `http://127.0.0.1:3001` 改为——环境有 `VITE_API_BASE` 用之；否则生产走同域 `/api`（Nginx 反代），开发直连 3001。`vite-env.d.ts` 补类型。
+- **`deploy/docker-compose.yml`**：mysql:8.4 + api + web 三服务；MySQL 健康检查和命名卷；api 依赖 mysql healthy；web 挂载两种 Nginx 配置之一；全部 `restart: unless-stopped`；内部网络 review-net。
+- **`deploy/Dockerfile.api` / `Dockerfile.web`**：multi-stage，web 构建时注入 VITE_SITE_URL / VITE_API_BASE。
+- **`deploy/nginx/nginx-http.conf`**（备案前 IP+HTTP）与 **`nginx-https.conf`**（备案后域名+HTTPS，含 HSTS）：均含 `/api` 反代到 api:3001、静态资源缓存、SPA 兜底。
+- **`deploy/.env.example`**：密码、域名、Nginx 配置选择模板；真实 `.env` 被 gitignore。
+- **脚本**：`deploy.sh`（首次部署）、`update.sh`（滚动更新）、`backup.sh`（每日备份保留 7 天），`bash -n` 语法校验通过。
+- **`deploy/README.md`**：下次开工需用户提供的 9 项资料清单、架构图、7 步部署流程、日常运维表、数据迁移命令、验收标准、安全提醒。
+- **校验**：本机无 Docker，用 Python 静态校验 compose/Dockerfile/Nginx 结构与变量引用全部通过；前端 build 通过。
+- 状态：**代码就绪，未实际部署**。下次拿到服务器 IP、SSH 凭证、域名、备案状态后按 deploy/README.md 执行。

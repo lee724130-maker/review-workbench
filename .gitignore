@@ -1,6 +1,12 @@
 node_modules/
 dist/
 .env
+**/.env
 .mysql/data/
 *.log
 .DS_Store
+
+# 部署相关：真实密钥、证书、日志不入库
+deploy/nginx/cert/
+deploy/logs/
+deploy/backups/
