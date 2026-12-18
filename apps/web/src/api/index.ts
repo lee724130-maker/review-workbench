@@ -11,6 +11,15 @@ export async function runPipeline() {
   return res.json();
 }
 
+export async function saveSession(payload: { startedAt: string; finishedAt: string; events: any[] }) {
+  const res = await fetch(`${BASE}/api/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return res.json();
+}
+
 export const endpoints = {
   overview: '/overview',
   agents: '/agents',

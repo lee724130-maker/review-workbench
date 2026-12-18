@@ -1,4 +1,4 @@
-import { Module, Controller, Post, Inject } from '@nestjs/common';
+import { Module, Controller, Post, Get, Body, Inject } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppDataSource } from './data-source';
@@ -39,6 +39,21 @@ export class RunController {
     run.summaryJson = JSON.stringify(summary);
     await this.runs.save(run);
     return { runId: run.id, status: 'done', summary };
+  }
+
+  @Post('sessions')
+  async saveSession(@Body() body: { startedAt: string; finishedAt: string; events: any[] }) {
+    const day = await this.days.find({ order: { date: 'DESC' }, take: 1 });
+    const durationSec = Math.round((new Date(body.finishedAt).getTime() - new Date(body.startedAt).getTime()) / 1000);
+    const run = this.runs.create({
+      tradeDayId: day[0].id,
+      startedAt: body.startedAt,
+      finishedAt: body.finishedAt,
+      status: 'session',
+      summaryJson: JSON.stringify({ kind: 'session', durationSec, events: body.events || [] }),
+    });
+    await this.runs.save(run);
+    return { sessionId: run.id, durationSec };
   }
 }
 
