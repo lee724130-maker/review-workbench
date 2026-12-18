@@ -144,3 +144,11 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - Vite `server.host` 绑定 `127.0.0.1`（否则只听 IPv6 localhost，无头浏览器/本机 API 访问失败）。
 - 实体 `sort` 字段用于有序展示；TypeORM synchronize 自动建表，seed 首次灌入视频演示数据。
 - 前端图表为手写 SVG（Charts.tsx），零外部 CDN 依赖，离线可用。
+
+## 8. 后续迭代（用户授权自主添加）
+
+- 顶栏六按钮功能化：侧栏折叠、前后退路由、刷新重拉数据、会话录制（写 ledger_runs status=session）、分享复制链接。
+- 复盘账本页 Ledger：回看一键复盘与会话录制历史，按 status 过滤、展开详情/操作轨迹。
+- 多交易日：seed 生成 12-15/12-16/12-17 三天差异化数据；ReviewService 所有 GET 支持 `?date=`，前端 api.ts 用全局 `setApiDate` 自动拼 date 参数，顶栏下拉选交易日并触发 refreshKey 重拉。
+- 全局搜索 SearchBox：聚合页面/Agent/题材/资讯，关键词过滤点击跳转。
+- 迭代提交：0c391c6（顶栏）、ec8366c（账本+日期+搜索）。

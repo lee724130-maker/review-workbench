@@ -42,6 +42,20 @@ npm run start:web
 
 浏览器打开 `http://127.0.0.1:5173`。
 
+## 生产域名配置
+
+顶部地址栏链接与「分享」复制的链接都读取同一个域名配置，本地开发自动显示 `127.0.0.1:5173`，
+上线时在构建前设置环境变量即可换成你的域名（详见 `apps/web/.env.example`）：
+
+```bash
+cd apps/web
+cp .env.example .env.local      # 然后编辑 VITE_SITE_URL 为你的域名
+VITE_SITE_URL=https://你的域名 npm run build
+```
+
+配置值会同时用于：顶部地址栏显示文字、地址栏点击跳转、分享按钮复制的链接。
+未带 `https://` 前缀时会自动补上。
+
 ## 数据库表
 
 `agents` / `trade_days` / `stocks` / `attributions` / `topics` / `topic_timeline` /

@@ -12,6 +12,7 @@ import Source from './pages/Source';
 import Ledger from './pages/Ledger';
 import Simple from './pages/Simple';
 import SearchBox from './components/SearchBox';
+import { SITE_URL, SITE_HOST } from './config';
 import { message, Modal } from 'antd';
 
 const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
@@ -50,7 +51,9 @@ function Chrome(p: ChromeProps) {
     </div>
     <div className="icon-btn" onClick={p.onBack} title="后退"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 3L5 8l5 5" /></svg></div>
     <div className="icon-btn" onClick={p.onForward} title="前进"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M6 3l5 5-5 5" /></svg></div>
-    <div className="url"><span className="lock" /><span>用workbuddy做了一个复盘工作台</span></div>
+    <a className="url" href={SITE_URL + window.location.hash} target="_blank" rel="noopener noreferrer" title="打开工作台站点">
+      <span className="lock" /><span>{SITE_HOST}</span>
+    </a>
     <SearchBox onGo={p.onGo} />
     <select className="date-select" value={p.selectedDate} onChange={e => p.onSelectDate(e.target.value)} title="切换复盘交易日">
       {p.days.map(d => <option key={d.id} value={d.date}>{d.date}</option>)}
@@ -147,9 +150,9 @@ function Shell() {
   };
 
   const onShare = () => {
-    const url = window.location.href;
+    const url = SITE_URL + window.location.hash;
     navigator.clipboard?.writeText(url)
-      .then(() => message.success('当前页链接已复制'))
+      .then(() => message.success('当前页链接已复制：' + url))
       .catch(() => Modal.info({ title: '当前页链接', content: url }));
   };
 
