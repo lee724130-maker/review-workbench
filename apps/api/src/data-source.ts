@@ -9,6 +9,7 @@ export const AppDataSource = new DataSource({
   username: process.env.DB_USER || 'review',
   password: process.env.DB_PASSWORD || 'review_pwd_2026',
   database: process.env.DB_NAME || 'review_workbench',
+  extra: { allowPublicKeyRetrieval: true },
   entities: ENTITIES,
   synchronize: true,
   logging: false,

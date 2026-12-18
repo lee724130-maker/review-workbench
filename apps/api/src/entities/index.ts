@@ -95,6 +95,7 @@ export class OverseasIndex {
   @Column() value: string;
   @Column({ name: 'series_json', type: 'text', nullable: true }) seriesJson: string;
   @Column({ type: 'float' }) width: number;
+  @Column({ default: 0 }) sort: number;
 }
 
 @Entity('sectors')
@@ -107,6 +108,7 @@ export class Sector {
   @Column() pct: string;
   @Column({ default: true }) up: boolean;
   @Column({ type: 'float' }) width: number;
+  @Column({ default: 0 }) sort: number;
 }
 
 @Entity('risk_items')
@@ -118,6 +120,7 @@ export class RiskItem {
   @Column() title: string;
   @Column({ type: 'text', nullable: true }) detail: string;
   @Column({ type: 'text', nullable: true }) color: string;
+  @Column({ default: 0 }) sort: number;
 }
 
 @Entity('factor_records')
@@ -129,6 +132,7 @@ export class FactorRecord {
   @Column() behavior: string;
   @Column({ type: 'float' }) strength: number;
   @Column({ name: 'last_time', nullable: true }) lastTime: string;
+  @Column({ default: 0 }) sort: number;
 }
 
 @Entity('ledger_runs')

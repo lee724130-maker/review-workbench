@@ -9,77 +9,77 @@ import {
 @Injectable()
 export class ReviewService {
   constructor(
-    @InjectRepository(TradeDay) private day: Repository<TradeDay>,
-    @InjectRepository(Agent) private agents: Repository<Agent>,
-    @InjectRepository(Attribution) private attr: Repository<Attribution>,
-    @InjectRepository(Topic) private topics: Repository<Topic>,
-    @InjectRepository(TopicTimeline) private timeline: Repository<TopicTimeline>,
-    @InjectRepository(NewsItem) private news: Repository<NewsItem>,
-    @InjectRepository(OverseasIndex) private indices: Repository<OverseasIndex>,
-    @InjectRepository(Sector) private sectors: Repository<Sector>,
-    @InjectRepository(RiskItem) private risks: Repository<RiskItem>,
-    @InjectRepository(FactorRecord) private factors: Repository<FactorRecord>,
-    @InjectRepository(LedgerRun) private runs: Repository<LedgerRun>,
+    @InjectRepository(TradeDay) private dayRepo: Repository<TradeDay>,
+    @InjectRepository(Agent) private agentRepo: Repository<Agent>,
+    @InjectRepository(Attribution) private attrRepo: Repository<Attribution>,
+    @InjectRepository(Topic) private topicRepo: Repository<Topic>,
+    @InjectRepository(TopicTimeline) private timelineRepo: Repository<TopicTimeline>,
+    @InjectRepository(NewsItem) private newsRepo: Repository<NewsItem>,
+    @InjectRepository(OverseasIndex) private indexRepo: Repository<OverseasIndex>,
+    @InjectRepository(Sector) private sectorRepo: Repository<Sector>,
+    @InjectRepository(RiskItem) private riskRepo: Repository<RiskItem>,
+    @InjectRepository(FactorRecord) private factorRepo: Repository<FactorRecord>,
+    @InjectRepository(LedgerRun) private runRepo: Repository<LedgerRun>,
   ) {}
 
   private async latestDay() {
-    const d = await this.day.find({ order: { date: 'DESC' }, take: 1 });
+    const d = await this.dayRepo.find({ order: { date: 'DESC' }, take: 1 });
     return d[0];
   }
 
-  async agents() {
-    return this.agents.find({ where: { enabled: true }, order: { sort: 'ASC' } });
+  async getAgents() {
+    return this.agentRepo.find({ where: { enabled: true }, order: { sort: 'ASC' } });
   }
 
-  async overview() {
+  async getOverview() {
     return {
-      agents: await this.agents(),
+      agents: await this.getAgents(),
       day: await this.latestDay(),
     };
   }
 
-  async attributions() {
+  async getAttributions() {
     const day = await this.latestDay();
-    return this.attr.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
+    return this.attrRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async topics() {
+  async getTopics() {
     const day = await this.latestDay();
-    const list = await this.topics.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
-    for (const t of list) t.timelines = await this.timeline.find({ where: { topicId: t.id } });
+    const list = await this.topicRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
+    for (const t of list) t.timelines = await this.timelineRepo.find({ where: { topicId: t.id } });
     return list;
   }
 
-  async timeline() {
-    const topics = await this.topics();
+  async getTimeline() {
+    const topics = await this.getTopics();
     return topics.flatMap(t => t.timelines.map(x => ({ ...x, topicName: t.name })));
   }
 
-  async attention() {
+  async getAttention() {
     const day = await this.latestDay();
-    return this.news.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
+    return this.newsRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async overseas() {
+  async getOverseas() {
     const day = await this.latestDay();
     return {
-      indices: await this.indices.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } }),
-      sectors: await this.sectors.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } }),
+      indices: await this.indexRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } }),
+      sectors: await this.sectorRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } }),
     };
   }
 
-  async risk() {
+  async getRisk() {
     const day = await this.latestDay();
-    return this.risks.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
+    return this.riskRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async factors() {
+  async getFactors() {
     const day = await this.latestDay();
-    return this.factors.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
+    return this.factorRepo.find({ where: { tradeDayId: day.id }, order: { sort: 'ASC' } });
   }
 
-  async ledger() {
-    return this.runs.find({ order: { id: 'DESC' }, take: 20 });
+  async getLedger() {
+    return this.runRepo.find({ order: { id: 'DESC' }, take: 20 });
   }
 }
 
@@ -87,16 +87,16 @@ export class ReviewService {
 export class ReviewController {
   constructor(private readonly svc: ReviewService) {}
 
-  @Get('overview') overview() { return this.svc.overview(); }
-  @Get('agents') agents() { return this.svc.agents(); }
-  @Get('attributions') attributions() { return this.svc.attributions(); }
-  @Get('topics') topics() { return this.svc.topics(); }
-  @Get('timeline') timeline() { return this.svc.timeline(); }
-  @Get('attention') attention() { return this.svc.attention(); }
-  @Get('overseas') overseas() { return this.svc.overseas(); }
-  @Get('risk') risk() { return this.svc.risk(); }
-  @Get('factors') factors() { return this.svc.factors(); }
-  @Get('ledger') ledger() { return this.svc.ledger(); }
+  @Get('overview') overview() { return this.svc.getOverview(); }
+  @Get('agents') agents() { return this.svc.getAgents(); }
+  @Get('attributions') attributions() { return this.svc.getAttributions(); }
+  @Get('topics') topics() { return this.svc.getTopics(); }
+  @Get('timeline') timeline() { return this.svc.getTimeline(); }
+  @Get('attention') attention() { return this.svc.getAttention(); }
+  @Get('overseas') overseas() { return this.svc.getOverseas(); }
+  @Get('risk') risk() { return this.svc.getRisk(); }
+  @Get('factors') factors() { return this.svc.getFactors(); }
+  @Get('ledger') ledger() { return this.svc.getLedger(); }
 }
 
 @Module({

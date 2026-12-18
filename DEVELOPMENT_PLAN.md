@@ -3,6 +3,8 @@
 > 版本：v1.0　创建：2026-12-18
 > 来源：还原抖音视频《用 workbuddy 做一个复盘工作台》（modal_id=7720273960160795283，作者 红章鱼阿法）
 > 说明：本文件确定技术栈、仓库结构、数据库表与分阶段任务。后续开发**严格按本文件推进，不再逐步汇报**，阶段末统一产出可运行结果。
+>
+> **执行状态（2026-12-18）：阶段 0~4 全部完成。** MySQL 已初始化并建好 12 张表 + 种子数据；NestJS 后端 API 全部可用（含 POST /api/run 写账本）；React 前端 12 个页面还原视频、连后端真实数据、截图验证通过；已 git 提交。启动方式见 README.md。
 
 ---
 
@@ -130,8 +132,15 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 
 ## 6. 验收标准
 
-- [ ] MySQL 启动，`review_workbench` 库及全部表存在，种子数据可查。
-- [ ] 后端 `npm run start:dev` 启动，各 API 返回数据。
-- [ ] 前端 `npm run dev` 启动，12 个页面可访问、布局还原视频、交互可用。
-- [ ] 前后端联调通过，无控制台错误。
-- [ ] Git 有初始提交，README 可复现启动。
+- [x] MySQL 启动，`review_workbench` 库及全部 12 张表存在，种子数据可查。
+- [x] 后端 `npm run start:api` 启动，各 API 返回数据，POST /api/run 写账本成功。
+- [x] 前端 `npm run start:web` 启动，12 个页面可访问、布局还原视频、交互可用（截图验证）。
+- [x] 前后端联调通过，无控制台错误。
+- [x] Git 有初始提交，README 可复现启动。
+
+## 7. 已完成的实现备注
+
+- `.env` 集中数据库配置；data-source 加 `allowPublicKeyRetrieval: true` 解决 MySQL 8 caching_sha2_password 认证。
+- Vite `server.host` 绑定 `127.0.0.1`（否则只听 IPv6 localhost，无头浏览器/本机 API 访问失败）。
+- 实体 `sort` 字段用于有序展示；TypeORM synchronize 自动建表，seed 首次灌入视频演示数据。
+- 前端图表为手写 SVG（Charts.tsx），零外部 CDN 依赖，离线可用。

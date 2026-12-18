@@ -27,8 +27,8 @@ export class RunController {
     await this.runs.save(run);
 
     const [a, t, n, o, r, f] = await Promise.all([
-      this.review.attributions(), this.review.topics(), this.review.attention(),
-      this.review.overseas(), this.review.risk(), this.review.factors(),
+      this.review.getAttributions(), this.review.getTopics(), this.review.getAttention(),
+      this.review.getOverseas(), this.review.getRisk(), this.review.getFactors(),
     ]);
     const summary = {
       attributions: a.length, topics: t.length, news: n.length,
