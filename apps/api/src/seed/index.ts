@@ -10,7 +10,7 @@ const AGENTS = [
   { code:'overseas', name:'海外观察员', group:'复盘归因组', icon:'海', color:2, title:'海外观察员', desc:'隔夜的海外市场它替你守着，开盘前你已知道夜里发生过什么。', view:'overseas' },
   { code:'conduct', name:'共同传导推理师', group:'复盘归因组', icon:'传', color:3, title:'共同传导推理师', desc:'从一条共因出发，跨产业链播出受影响环节', view:'chain' },
   { code:'leader', name:'组长归因', group:'复盘归因组', icon:'因', color:4, title:'组长归因', desc:'四链七链交叉归因，涨跌不再是「感觉」，而是一份可以回看的账。', view:'themes' },
-  { code:'sentiment', name:'今日情绪天气数据', group:'复盘归因组', icon:'温', color:5, title:'今日情绪天气数据', desc:'早盘与全天两级测温，市场情绪冷热先给你一个数。', view:'attention' },
+  { code:'sentiment', name:'今日情绪天气数据', group:'复盘归因组', icon:'温', color:5, title:'今日情绪天气数据', desc:'早盘与全天两级测温，市场情绪冷热先给你一个数。', view:'sentiment' },
   { code:'factor', name:'因子复盘工作台', group:'复盘归因组', icon:'盘', color:6, title:'因子复盘工作台', desc:'因子复盘成品入口。当日因子与簇库逐日对齐，afa—规律是攒出来的，不是灵感。', view:'timeline' },
 ];
 

@@ -1,0 +1,45 @@
+import React from 'react';
+
+const MODULES = [
+  {
+    icon: '海', color: '#c8871a', title: '海外观察员', route: 'overseas',
+    desc: '隔夜的海外市场它替你守着，开盘前你已知道夜里发生过什么。',
+    points: ['三大指数收盘与涨跌分布', '板块明细：涨幅前 10 / 跌幅前 4', '纳指近 67 个交易日走势'],
+  },
+  {
+    icon: '温', color: '#d5343c', title: '今日情绪天气数据', route: 'sentiment',
+    desc: '早盘与全天两级测温，市场情绪冷热先给你一个数。',
+    points: ['早盘温度与全天温度双口径', '全天温度分时走势', '涨停/跌停/连板高度/炸板率'],
+  },
+  {
+    icon: '注', color: '#2f6fd0', title: '今日注意力', route: 'attention',
+    desc: '昨日发酵到今日预期差，一屏看完海内外市场注意力。',
+    points: ['海内外市场注意力清单', '事件热度与传播轨迹', '昨日发酵 → 今日预期差'],
+  },
+];
+
+export default function Premarket({ go }: { go: (id: string) => void }) {
+  return <>
+    <div className="vhead">
+      <div className="crumb">afa 因子复盘工作台 / <b>盘前态势组</b></div>
+      <h1>盘前态势组</h1>
+      <p>开盘前把海外、情绪、注意力三件事一次性摆平。每个模块由独立 Agent 负责，点卡片进入对应页面。</p>
+    </div>
+    <div className="grid3">
+      {MODULES.map((m, i) => <div className="panel" key={i}
+        style={{ cursor: 'pointer', borderTop: `3px solid ${m.color}`, transition: 'transform .18s' }}
+        onClick={() => go(m.route)}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <div className="ai" style={{ background: m.color, width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, fontWeight: 500 }}>{m.icon}</div>
+          <div style={{ fontSize: 14, fontWeight: 500 }}>{m.title}</div>
+        </div>
+        <p style={{ fontSize: 11.5, color: 'var(--ink2)', lineHeight: 1.65, minHeight: 52 }}>{m.desc}</p>
+        <div style={{ marginTop: 10, borderTop: '1px solid var(--line2)', paddingTop: 8 }}>
+          {m.points.map((pt, j) => <div key={j} style={{ fontSize: 11, color: 'var(--muted)', padding: '2px 0' }}>· {pt}</div>)}
+        </div>
+        <div style={{ marginTop: 10, color: m.color, fontSize: 12 }}>进入页面 ›</div>
+      </div>)}
+    </div>
+    <p className="disclaimer">数据来自公开接口，仅用于辅助复盘与记录，不构成任何投资建议。决策与责任在人。</p>
+  </>;
+}

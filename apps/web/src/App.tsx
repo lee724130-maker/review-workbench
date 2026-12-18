@@ -6,6 +6,8 @@ import Themes from './pages/Themes';
 import Timeline from './pages/Timeline';
 import Attention from './pages/Attention';
 import Overseas from './pages/Overseas';
+import Sentiment from './pages/Sentiment';
+import Premarket from './pages/Premarket';
 import Source from './pages/Source';
 import Simple from './pages/Simple';
 import { message } from 'antd';
@@ -57,9 +59,10 @@ function Shell() {
     case 'timeline': page = <Timeline />; break;
     case 'attention': page = <Attention />; break;
     case 'overseas': page = <Overseas />; break;
+    case 'sentiment': page = <Sentiment />; break;
     case 'source': page = <Source />; break;
     case 'agents': page = <Simple kind="agents" agents={agents} go={go} />; break;
-    case 'premarket': page = <Simple kind="premarket" go={go} />; break;
+    case 'premarket': page = <Premarket go={go} />; break;
     case 'factors': page = <Simple kind="factors" go={go} />; break;
     case 'risk': page = <Simple kind="risk" />; break;
     case 'company': page = <Simple kind="company" />; break;
@@ -95,5 +98,5 @@ function Shell() {
 }
 
 export default function App() {
-  return <HashRouter><Shell /></HashRouter>;
+  return <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Shell /></HashRouter>;
 }
