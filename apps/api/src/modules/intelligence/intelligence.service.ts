@@ -1,38 +1,36 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Cron, CronExpression, Interval } from '@nestjs/schedule';
+import { Interval } from '@nestjs/schedule';
 import { NewsFeed, WatchItem, Alert } from '../../entities';
-
-const SINA_URL = 'https://feed.mix.sina.com.cn/api/roll/get?pageid=153&lid=2516&num=40';
-// 财经相关的滚动频道（多拉几类，覆盖宏观/公司/市场）
-const CHANNELS = [
-  { lid: 2516, name: '财经滚动' },
-  { lid: 2517, name: 'A股公司' },
-  { lid: 2518, name: '市场动态' },
-];
+import { SOURCES, SourceDef, fetchSource, RawItem } from './sources';
 
 const CATEGORY_RULES: [string, string[]][] = [
-  ['政策', ['政策', '监管', '国务院', '央行', '证监会', '发改委', '工信部', '法案', '规划']],
-  ['海外', ['美国', '美股', '美联储', '纳指', '道指', '特朗普', '欧洲', '日本', '原油', '布伦特']],
-  ['科技', ['AI', '人工智能', '芯片', '半导体', '算力', '机器人', '模型', '发布', '谷歌', 'Meta', 'OpenAI']],
-  ['公司', ['公司', '股份', '收购', '重组', '业绩', '营收', '中标', 'IPO', '减持', '公告']],
-  ['新能源', ['光伏', '锂电', '储能', '核聚变', '新能源', '风电', '电动车']],
+  ['政策', ['政策', '监管', '国务院', '央行', '证监会', '发改委', '工信部', '法案', '规划', 'regulation', 'fed', 'tariff']],
+  ['海外', ['美国', '美股', '美联储', '纳指', '道指', '特朗普', '欧洲', '日本', '原油', '布伦特', 'wall street', 'nasdaq', 'dow', 's&p', 'inflation']],
+  ['科技', ['AI', '人工智能', '芯片', '半导体', '算力', '机器人', '模型', '发布', '谷歌', 'Meta', 'OpenAI', 'tech', 'software', 'chip', 'nvidia', 'apple']],
+  ['公司', ['公司', '股份', '收购', '重组', '业绩', '营收', '中标', 'IPO', '减持', '公告', 'earnings', 'merger', 'shares']],
+  ['新能源', ['光伏', '锂电', '储能', '核聚变', '新能源', '风电', '电动车', 'energy', 'ev ', 'battery']],
 ];
 
 function categorize(title: string): string {
-  for (const [cat, words] of CATEGORY_RULES) if (words.some(w => title.includes(w))) return cat;
+  const t = title.toLowerCase();
+  for (const [cat, words] of CATEGORY_RULES) if (words.some(w => t.includes(w.toLowerCase()))) return cat;
   return '综合';
-}
-function tsToIso(ts: string): string {
-  const n = Number(ts);
-  return isNaN(n) ? new Date().toISOString() : new Date(n * 1000).toISOString();
 }
 
 @Injectable()
 export class IntelligenceService implements OnModuleInit {
   private readonly logger = new Logger('Intelligence');
   private busy = false;
+  // 源启停状态（运行期，重启重置为 sources.ts 默认值）
+  private sourceEnabled: Record<string, boolean> = Object.fromEntries(SOURCES.map(s => [s.id, s.enabled]));
+
+  constructor(
+    @InjectRepository(NewsFeed) private feed: Repository<NewsFeed>,
+    @InjectRepository(WatchItem) private watch: Repository<WatchItem>,
+    @InjectRepository(Alert) private alerts: Repository<Alert>,
+  ) {}
 
   async onModuleInit() {
     const n = await this.feed.count();
@@ -42,36 +40,40 @@ export class IntelligenceService implements OnModuleInit {
     }
   }
 
-  constructor(
-    @InjectRepository(NewsFeed) private feed: Repository<NewsFeed>,
-    @InjectRepository(WatchItem) private watch: Repository<WatchItem>,
-    @InjectRepository(Alert) private alerts: Repository<Alert>,
-  ) {}
-
-  // 每 5 分钟自动抓取一次，实现 24 小时持续更新
   @Interval(5 * 60 * 1000)
   async autoFetch() {
     this.logger.log('定时抓取资讯...');
     try { await this.fetchOnce(); } catch (e: any) { this.logger.warn('定时抓取失败: ' + e.message); }
   }
 
-  async fetchOnce(): Promise<{ added: number; alerts: number; total: number }> {
-    if (this.busy) return { added: 0, alerts: 0, total: await this.feed.count() };
+  listSources() {
+    return SOURCES.map(s => ({ id: s.id, name: s.name, region: s.region, kind: s.kind, url: s.url, enabled: this.sourceEnabled[s.id] }));
+  }
+  toggleSource(id: string, enabled: boolean) {
+    if (!(id in this.sourceEnabled)) return { ok: false, error: 'unknown source' };
+    this.sourceEnabled[id] = enabled; return { ok: true, id, enabled };
+  }
+
+  async fetchOnce(): Promise<{ added: number; alerts: number; total: number; bySource: Record<string, number> }> {
+    if (this.busy) return { added: 0, alerts: 0, total: await this.feed.count(), bySource: {} };
     this.busy = true;
     let added = 0, alerts = 0;
+    const bySource: Record<string, number> = {};
     try {
       const watches = await this.watch.find({ where: { enabled: true } });
-      const rows: any[] = [];
-      for (const ch of CHANNELS) {
+      const active = SOURCES.filter(s => this.sourceEnabled[s.id]);
+      const results = await Promise.all(active.map(async src => {
         try {
-          const res = await fetch(`${SINA_URL.replace('2516', String(ch.lid))}`, {
-            headers: { 'User-Agent': 'Mozilla/5.0' },
-            signal: AbortSignal.timeout(10000),
-          });
-          const json: any = await res.json();
-          (json?.result?.data || []).forEach((x: any) => rows.push({ ...x, _channel: ch.name }));
-        } catch (e: any) { this.logger.warn(`频道 ${ch.name} 抓取失败: ${e.message}`); }
-      }
+          const items = await fetchSource(src);
+          bySource[src.name] = items.length;
+          return items.map(x => ({ ...x, _source: src.name }));
+        } catch (e: any) {
+          this.logger.warn(`源 ${src.name} 抓取失败: ${e.message}`);
+          bySource[src.name] = 0;
+          return [] as (RawItem & { _source: string })[];
+        }
+      }));
+      const rows = results.flat();
 
       for (const row of rows) {
         const title = String(row.title || '').trim();
@@ -84,9 +86,9 @@ export class IntelligenceService implements OnModuleInit {
         const news = this.feed.create({
           title,
           url: row.url || '',
-          source: row.media_name || row._channel || '新浪财经',
-          publishedAt: tsToIso(row.ctime || row.intime),
-          summary: (row.intro || row.summary || '').slice(0, 300) || title,
+          source: row._source || row.source || '未知来源',
+          publishedAt: row.publishedAt,
+          summary: (row.summary || '').slice(0, 300) || title,
           category: categorize(title),
           tags: JSON.stringify(matched.map(w => w.keyword)),
           matchedWatch: matched.length ? JSON.stringify(matched.map(w => w.keyword)) : null,
@@ -104,25 +106,25 @@ export class IntelligenceService implements OnModuleInit {
           alerts++;
         }
       }
-      return { added, alerts, total: await this.feed.count() };
+      return { added, alerts, total: await this.feed.count(), bySource };
     } finally { this.busy = false; }
   }
 
-  async getFeed(limit = 60, category?: string) {
+  async getFeed(limit = 60, category?: string, source?: string) {
     const qb = this.feed.createQueryBuilder('n').orderBy('n.publishedAt', 'DESC').take(limit);
-    if (category && category !== '全部') qb.where('n.category = :category', { category });
+    if (category && category !== '全部') qb.andWhere('n.category = :category', { category });
+    if (source && source !== '全部') qb.andWhere('n.source = :source', { source });
     return qb.getMany();
   }
+  async getSources() { return this.listSources(); }
 
   async getWatchlist() { return this.watch.find({ order: { id: 'DESC' } }); }
 
-  // 用单个关注词回填匹配已有资讯，让"加关注"立刻能看到命中
   private async backfillForWatch(item: WatchItem): Promise<number> {
-    const news = await this.feed.find({ order: { publishedAt: 'DESC' }, take: 200 });
+    const news = await this.feed.find({ order: { publishedAt: 'DESC' }, take: 300 });
     let hit = 0;
     for (const n of news) {
       if (!n.title.toLowerCase().includes(item.keyword.toLowerCase())) continue;
-      // 已有提醒则跳过（避免重复）
       const dup = await this.alerts.findOne({ where: { newsId: n.id, watchId: item.id } });
       if (dup) continue;
       let tags: string[] = [];
@@ -154,9 +156,7 @@ export class IntelligenceService implements OnModuleInit {
   }
   async removeWatch(id: number) { await this.watch.delete(id); return { ok: true }; }
 
-  async getAlerts(limit = 50) {
-    return this.alerts.createQueryBuilder('a').orderBy('a.id', 'DESC').take(limit).getMany();
-  }
+  async getAlerts(limit = 50) { return this.alerts.createQueryBuilder('a').orderBy('a.id', 'DESC').take(limit).getMany(); }
   async readAlert(id: number) { await this.alerts.update(id, { isRead: true }); return { ok: true }; }
   async readAllAlerts() { await this.alerts.update({ isRead: false }, { isRead: true }); return { ok: true }; }
   async unreadCount() { return this.alerts.count({ where: { isRead: false } }); }

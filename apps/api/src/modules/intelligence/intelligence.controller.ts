@@ -1,14 +1,25 @@
 import { Controller, Get, Post, Body, Query, Param, Module } from '@nestjs/common';
+import { IntelligenceService } from './intelligence.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NewsFeed, WatchItem, Alert } from '../../entities';
-import { IntelligenceService } from './intelligence.service';
 
 @Controller('api/intel')
 export class IntelligenceController {
   constructor(private readonly svc: IntelligenceService) {}
 
-  @Get('feed') feed(@Query('limit') limit?: string, @Query('category') category?: string) {
-    return this.svc.getFeed(Number(limit) || 60, category);
+  @Get('feed') feed(
+    @Query('limit') limit?: string,
+    @Query('category') category?: string,
+    @Query('source') source?: string,
+  ) {
+    return this.svc.getFeed(Number(limit) || 60, category, source);
+  }
+  @Get('sources') sources() { return this.svc.getSources(); }
+  @Post('source/:id/toggle') toggleSource(
+    @Param('id') id: string,
+    @Body() b: { enabled: boolean },
+  ) {
+    return this.svc.toggleSource(id, b.enabled === true);
   }
   @Post('fetch') fetch() { return this.svc.fetchOnce(); }
 

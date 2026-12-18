@@ -6,6 +6,10 @@ const CATS = ['全部', '综合', '政策', '海外', '科技', '公司', '新�
 const CAT_COLOR: Record<string, string> = {
   政策: '#7b61c9', 海外: '#d9752b', 科技: '#2f6fd0', 公司: '#12924a', 新能源: '#c8871a', 综合: '#9aa2b1',
 };
+const REGIONS = ['国内财经', '海外', '自媒体'];
+const REGION_COLOR: Record<string, string> = {
+  国内财经: '#d5343c', 海外: '#2f6fd0', 自媒体: '#7b61c9',
+};
 
 function fmtTime(iso: string) {
   if (!iso) return '';
@@ -22,63 +26,82 @@ export default function Intelligence() {
   const [watch, setWatch] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [unread, setUnread] = useState(0);
+  const [sources, setSources] = useState<any[]>([]);
   const [cat, setCat] = useState('全部');
+  const [src, setSrc] = useState('全部来源');
   const [auto, setAuto] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [kw, setKw] = useState('');
   const [detail, setDetail] = useState<any>(null);
   const [lastFetch, setLastFetch] = useState('');
+  const [lastBySource, setLastBySource] = useState<Record<string, number>>({});
+  const [showSources, setShowSources] = useState(() => new URLSearchParams(window.location.search).has('sources'));
 
-  const load = useCallback(async (category = cat, silent = false) => {
+  const load = useCallback(async (category = cat, source = src, silent = false) => {
     try {
-      const [f, w, a, u] = await Promise.all([intel.feed(80, category), intel.watchlist(), intel.alerts(40), intel.unread()]);
-      setFeed(f); setWatch(w); setAlerts(a); setUnread(u.count);
+      const [f, w, a, u, s] = await Promise.all([
+        intel.feed(80, category, source === '全部来源' ? undefined : source),
+        intel.watchlist(), intel.alerts(40), intel.unread(), intel.sources(),
+      ]);
+      setFeed(f); setWatch(w); setAlerts(a); setUnread(u.count); setSources(s);
       if (!silent) setLastFetch(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
     } catch (e: any) { if (!silent) message.error('加载失败：' + e.message); }
-  }, [cat]);
+  }, [cat, src]);
 
-  useEffect(() => { load(cat); }, [cat, load]);
+  useEffect(() => { load(cat, src); }, [cat, src, load]);
   useEffect(() => {
     if (!auto) return;
-    const t = setInterval(() => { intel.fetch().then(() => load(cat, true)).catch(() => {}); }, 60_000);
+    const t = setInterval(() => {
+      intel.fetch().then(() => load(cat, src, true)).catch(() => {});
+    }, 60_000);
     return () => clearInterval(t);
-  }, [auto, cat, load]);
+  }, [auto, cat, src, load]);
 
   const manualFetch = async () => {
     setFetching(true);
     try {
       const r: any = await intel.fetch();
-      await load(cat, true);
-      message.success(`抓取完成：新增 ${r.added} 条，命中关注 ${r.alerts} 条`);
+      await load(cat, src, true);
+      setLastBySource(r.bySource || {});
+      message.success(`抓取完成：新增 ${r.added} 条，命中关注 ${r.alerts} 条，覆盖 ${Object.keys(r.bySource || {}).length} 个平台`);
       setLastFetch(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
     } catch (e: any) { message.error('抓取失败：' + e.message); }
     setFetching(false);
   };
 
+  const toggleSource = async (id: string, enabled: boolean) => {
+    await intel.toggleSource(id, enabled);
+    await load(cat, src, true);
+    message.success(enabled ? '已启用该来源，下次抓取生效' : '已暂停该来源');
+  };
+
   const addWatch = async () => {
     const k = kw.trim();
     if (!k) return message.warning('请输入要关注的关键词');
-    try { await intel.addWatch(k, '关键词'); setKw(''); await load(cat, true); message.success(`已关注「${k}」，新资讯命中会提醒`); }
+    try { await intel.addWatch(k, '关键词'); setKw(''); await load(cat, src, true); message.success(`已关注「${k}」，新资讯命中会提醒`); }
     catch (e: any) { message.error(e.message); }
   };
 
-  const toggleWatch = async (id: number, enabled: boolean) => { await intel.toggleWatch(id, enabled); await load(cat, true); };
-  const removeWatch = async (id: number) => { await intel.removeWatch(id); await load(cat, true); message.success('已取消关注'); };
-  const readAlert = async (id: number) => { await intel.readAlert(id); await load(cat, true); setDetail(null); };
+  const toggleWatch = async (id: number, enabled: boolean) => { await intel.toggleWatch(id, enabled); await load(cat, src, true); };
+  const removeWatch = async (id: number) => { await intel.removeWatch(id); await load(cat, src, true); message.success('已取消关注'); };
+  const readAlert = async (id: number) => { await intel.readAlert(id); await load(cat, src, true); setDetail(null); };
 
   const activeWatch = watch.filter(w => w.enabled);
+  const enabledSources = sources.filter(s => s.enabled);
+  const topSources = Object.entries(lastBySource).sort((a, b) => b[1] - a[1]).slice(0, 4);
 
   return <>
     <div className="vhead">
       <div className="crumb">afa 因子复盘工作台 / <b>情报工作台</b></div>
       <h1>情报工作台</h1>
-      <p>让资讯为你所用：实时抓取财经资讯 → 自动分类打标 → 命中你的关注词即提醒 → 点开原文、加入关注、持续追踪。此刻的资讯是决策的起点，不是噪音。</p>
+      <p>让资讯为你所用：14 个平台实时抓取 → 自动分类打标 → 命中你的关注词即提醒 → 点开原文、加入关注、持续追踪。此刻的资讯是决策的起点，不是噪音。</p>
     </div>
 
     <div className="intel-stats">
       <div className="stat"><span className="stat-n">{feed.length}</span><span className="stat-l">当前资讯（本次筛选）</span></div>
       <div className="stat"><span className="stat-n" style={{ color: 'var(--blue)' }}>{activeWatch.length}</span><span className="stat-l">关注中的关键词</span></div>
       <div className="stat"><span className="stat-n" style={{ color: 'var(--red)' }}>{unread}</span><span className="stat-l">未读命中提醒</span></div>
+      <div className="stat"><span className="stat-n" style={{ color: 'var(--amber)' }}>{enabledSources.length}<span style={{ fontSize: 14, color: 'var(--muted)' }}>/{sources.length}</span></span><span className="stat-l">在线资讯平台</span></div>
       <div className="stat" style={{ marginLeft: 'auto', alignItems: 'flex-end' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span className="chip" onClick={() => setAuto(a => !a)} style={{ borderColor: auto ? 'var(--green)' : 'var(--line)', color: auto ? 'var(--green)' : 'var(--muted)' }}>
@@ -87,7 +110,7 @@ export default function Intelligence() {
           </span>
           <button className="btn" onClick={manualFetch} disabled={fetching}>{fetching ? '抓取中…' : '立即抓取'}</button>
         </div>
-        <span className="stat-l">最近更新 {lastFetch || '—'} · 后端每 5 分钟自动抓取</span>
+        <span className="stat-l">最近更新 {lastFetch || '—'} · 后端每 5 分钟自动抓取{topSources.length ? ' · ' + topSources.map(([k, v]) => `${k} ${v}`).join(' / ') : ''}</span>
       </div>
     </div>
 
@@ -112,6 +135,24 @@ export default function Intelligence() {
             </span>
           </div>)}
         </div>
+        <div className="source-head" onClick={() => setShowSources(v => !v)}>
+          <span>来源平台 <b>{enabledSources.length}/{sources.length}</b></span>
+          <span style={{ color: 'var(--muted)', fontSize: 10 }}>{showSources ? '收起 ▲' : '管理 ▼'}</span>
+        </div>
+        {showSources && <div className="source-list">
+          {REGIONS.map(region => {
+            const group = sources.filter(s => s.region === region);
+            if (!group.length) return null;
+            return <div className="source-group" key={region}>
+              <div className="source-group-title"><i style={{ background: REGION_COLOR[region] }} />{region}</div>
+              {group.map(s => <div className={`source-item ${s.enabled ? '' : 'off'}`} key={s.id} onClick={() => toggleSource(s.id, !s.enabled)} title={s.url}>
+                <span className="source-dot" style={{ background: s.enabled ? 'var(--green)' : 'var(--muted)' }} />
+                <span className="source-name">{s.name}</span>
+                <span className="source-kind">{s.kind.toUpperCase()}</span>
+              </div>)}
+            </div>;
+          })}
+        </div>}
       </aside>
 
       <section className="intel-col intel-feed">
@@ -121,8 +162,14 @@ export default function Intelligence() {
             {CATS.map(c => <span key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}</span>)}
           </div>
         </div>
+        <div className="intel-source-filter">
+          <span>来源</span>
+          <Select size="small" value={src} onChange={v => setSrc(v)} style={{ width: 150 }}
+            options={[{ value: '全部来源', label: '全部来源' }, ...enabledSources.map(s => ({ value: s.name, label: s.name }))]} />
+          <span className="filter-hint">覆盖国内财经 · 海外 · 自媒体</span>
+        </div>
         <div className="feed-list">
-          {feed.length === 0 && <div className="intel-empty">资讯加载中或暂无数据，点「立即抓取」试试。</div>}
+          {feed.length === 0 && <div className="intel-empty">该来源暂无资讯或尚未抓取，点「立即抓取」试试。</div>}
           {feed.map(n => {
             const matched: string[] = (() => { try { return JSON.parse(n.matchedWatch || '[]'); } catch { return []; } })();
             return <div className={`feed-item ${matched.length ? 'matched' : ''}`} key={n.id} onClick={() => setDetail(n)}>
@@ -141,7 +188,7 @@ export default function Intelligence() {
       <aside className="intel-col intel-alerts">
         <div className="intel-col-head">
           <b>命中提醒</b>
-          {unread > 0 && <button className="btn" style={{ padding: '2px 8px', fontSize: 10 }} onClick={async () => { await intel.readAll(); await load(cat, true); }}>全部已读</button>}
+          {unread > 0 && <button className="btn" style={{ padding: '2px 8px', fontSize: 10 }} onClick={async () => { await intel.readAll(); await load(cat, src, true); }}>全部已读</button>}
         </div>
         <div className="alert-list">
           {alerts.length === 0 && <div className="intel-empty">关注词命中的资讯会出现在这里。<br />这是把资讯变成行动的第一步。</div>}
@@ -165,11 +212,11 @@ export default function Intelligence() {
           return m.length ? <div className="feed-tags">命中关注：{m.map((x: string) => <span key={x}>{x}</span>)}</div> : null; })()}
         <div className="detail-actions">
           {detail.url && <a href={detail.url} target="_blank" rel="noopener noreferrer" className="btn primary">打开原文 ↗</a>}
-          <button className="btn" onClick={async () => { await intel.addWatch(detail.title.slice(0, 12), '题材'); message.success('已把该题材加入关注'); setDetail(null); load(cat, true); }}>把标题关键词加入关注</button>
+          <button className="btn" onClick={async () => { await intel.addWatch(detail.title.slice(0, 12), '题材'); message.success('已把该题材加入关注'); setDetail(null); load(cat, src, true); }}>把标题关键词加入关注</button>
         </div>
       </div>}
     </Modal>
 
-    <p className="disclaimer">资讯来自公开财经接口，仅用于辅助复盘与记录，不构成任何投资建议。决策与责任在人。</p>
+    <p className="disclaimer">资讯来自公开财经接口与公开 RSS，仅用于辅助复盘与记录，不构成任何投资建议。决策与责任在人。</p>
   </>;
 }

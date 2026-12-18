@@ -59,7 +59,8 @@ VITE_SITE_URL=https://你的域名 npm run build
 ## 数据库表
 
 `agents` / `trade_days` / `stocks` / `attributions` / `topics` / `topic_timeline` /
-`news_items` / `overseas_indices` / `sectors` / `risk_items` / `factor_records` / `ledger_runs`
+`news_items` / `overseas_indices` / `sectors` / `risk_items` / `factor_records` / `ledger_runs` /
+`news_feed` / `watchlist` / `alerts`
 
 启动后端时 TypeORM `synchronize` 自动建表，`seed` 灌入演示数据（首次）。
 
@@ -68,7 +69,25 @@ VITE_SITE_URL=https://你的域名 npm run build
 - `GET /api/overview` · `/agents` · `/attributions` · `/topics` · `/timeline` ·
   `/attention` · `/overseas` · `/risk` · `/factors` · `/ledger`
 - `POST /api/run` — 触发一次复盘，写账本
+- `GET /api/intel/feed?limit=&category=&source=` — 资讯流（支持分类与来源筛选）
+- `GET /api/intel/sources` — 平台清单与启停状态
+- `POST /api/intel/source/:id/toggle` — 启用/暂停某个资讯平台
+- `POST /api/intel/fetch` — 立即抓取全部启用平台
+- `GET /api/intel/watchlist` · `POST /api/intel/watch` — 关注词管理
+- `GET /api/intel/alerts` · `GET /api/intel/alerts/unread` · `POST /api/intel/alerts/read-all` — 命中提醒
+
+## 多源资讯平台
+
+情报工作台已接入 14 个平台，分三类：
+
+- 国内财经：新浪财经、新浪·A股公司、新浪·市场动态、新浪科技、华尔街见闻
+- 海外：CNBC、MarketWatch、Seeking Alpha、The Verge、Ars Technica、WIRED
+- 自媒体：少数派、InfoQ 中文、掘金
+
+新增平台只需在 `apps/api/src/modules/intelligence/sources.ts` 的 `SOURCES` 数组加一条配置
+（`sina` / `wallstreetcn` / `rss` / `atom` 四种适配器）；前端会自动读取平台清单。
+左栏「来源平台」可逐个启停，资讯流顶部可按来源筛选；`?sources=1` 可直达展开平台面板。
 
 ## 说明
 
-数据为视频演示数据，仅用于辅助复盘与记录，不构成投资建议。详见 `DEVELOPMENT_PLAN.md`。
+数据为视频演示数据，资讯来自公开接口与公开 RSS，仅用于辅助复盘与记录，不构成投资建议。详见 `DEVELOPMENT_PLAN.md`。

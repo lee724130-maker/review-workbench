@@ -30,7 +30,11 @@ export async function saveSession(payload: { startedAt: string; finishedAt: stri
 }
 
 export const intel = {
-  feed: (limit = 60, category?: string) => api(`/intel/feed?limit=${limit}${category ? '&category=' + encodeURIComponent(category) : ''}`),
+  feed: (limit = 60, category?: string, source?: string) => api(`/intel/feed?limit=${limit}${category ? '&category=' + encodeURIComponent(category) : ''}${source ? '&source=' + encodeURIComponent(source) : ''}`),
+  sources: () => api('/intel/sources'),
+  toggleSource: (id: string, enabled: boolean) => fetch(`${BASE}/api/intel/source/${encodeURIComponent(id)}/toggle`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
+  }).then(r => r.json()),
   fetch: () => fetch(`${BASE}/api/intel/fetch`, { method: 'POST' }).then(r => r.json()),
   watchlist: () => api('/intel/watchlist'),
   addWatch: (keyword: string, type = '题材', note = '') => fetch(`${BASE}/api/intel/watch`, {
