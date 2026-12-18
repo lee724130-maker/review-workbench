@@ -1,0 +1,147 @@
+import {
+  Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColumn, CreateDateColumn,
+} from 'typeorm';
+
+@Entity('agents')
+export class Agent {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ unique: true }) code: string;
+  @Column() name: string;
+  @Column({ name: 'group_name' }) groupName: string;
+  @Column({ default: true }) enabled: boolean;
+  @Column({ default: 0 }) sort: number;
+  @Column({ nullable: true }) icon: string;
+  @Column({ nullable: true }) title: string;
+  @Column({ type: 'text', nullable: true }) desc: string;
+  @Column({ nullable: true }) view: string;
+}
+
+@Entity('trade_days')
+export class TradeDay {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ type: 'date', unique: true }) date: string;
+  @Column({ name: 'sentiment_score', type: 'float', nullable: true }) sentimentScore: number;
+  @Column({ type: 'text', nullable: true }) note: string;
+}
+
+@Entity('stocks')
+export class Stock {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ unique: true }) code: string;
+  @Column() name: string;
+  @Column({ nullable: true }) board: string;
+  @Column({ nullable: true }) sector: string;
+}
+
+@Entity('attributions')
+export class Attribution {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column() bucket: string;
+  @Column() count: number;
+  @Column({ type: 'float' }) pct: number;
+  @Column() sort: number;
+  @Column({ nullable: true }) color: string;
+}
+
+@Entity('topics')
+export class Topic {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column() name: string;
+  @Column({ name: 'stock_count' }) stockCount: number;
+  @Column({ type: 'text', nullable: true }) chain: string;
+  @Column({ type: 'text', nullable: true }) source: string;
+  @Column({ type: 'text', nullable: true }) reasoning: string;
+  @Column({ nullable: true }) tag1: string;
+  @Column({ nullable: true }) tag2: string;
+  @Column() sort: number;
+  @OneToMany(() => TopicTimeline, t => t.topic, { cascade: true }) timelines: TopicTimeline[];
+}
+
+@Entity('topic_timeline')
+export class TopicTimeline {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'topic_id' }) topicId: number;
+  @ManyToOne(() => Topic, t => t.timelines) @JoinColumn({ name: 'topic_id' }) topic: Topic;
+  @Column({ name: 'time_point' }) timePoint: string;
+  @Column({ name: 'position', type: 'float' }) position: number;
+  @Column({ type: 'float' }) strength: number;
+  @Column({ nullable: true }) kind: string;
+}
+
+@Entity('news_items')
+export class NewsItem {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column({ type: 'text' }) title: string;
+  @Column({ type: 'text', nullable: true }) content: string;
+  @Column({ nullable: true }) source: string;
+  @Column({ name: 'published_at', nullable: true }) publishedAt: string;
+  @Column({ type: 'float', default: 0 }) heat: number;
+  @Column() sort: number;
+}
+
+@Entity('overseas_indices')
+export class OverseasIndex {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column() name: string;
+  @Column() pct: string;
+  @Column() value: string;
+  @Column({ name: 'series_json', type: 'text', nullable: true }) seriesJson: string;
+  @Column({ type: 'float' }) width: number;
+}
+
+@Entity('sectors')
+export class Sector {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column() name: string;
+  @Column() code: string;
+  @Column() pct: string;
+  @Column({ default: true }) up: boolean;
+  @Column({ type: 'float' }) width: number;
+}
+
+@Entity('risk_items')
+export class RiskItem {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column() level: string;
+  @Column() title: string;
+  @Column({ type: 'text', nullable: true }) detail: string;
+  @Column({ type: 'text', nullable: true }) color: string;
+}
+
+@Entity('factor_records')
+export class FactorRecord {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column() factor: string;
+  @Column() behavior: string;
+  @Column({ type: 'float' }) strength: number;
+  @Column({ name: 'last_time', nullable: true }) lastTime: string;
+}
+
+@Entity('ledger_runs')
+export class LedgerRun {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'trade_day_id' }) tradeDayId: number;
+  @ManyToOne(() => TradeDay) @JoinColumn({ name: 'trade_day_id' }) tradeDay: TradeDay;
+  @Column({ name: 'started_at', nullable: true }) startedAt: string;
+  @Column({ name: 'finished_at', nullable: true }) finishedAt: string;
+  @Column({ default: 'running' }) status: string;
+  @Column({ name: 'summary_json', type: 'text', nullable: true }) summaryJson: string;
+  @CreateDateColumn({ name: 'created_at' }) createdAt: Date;
+}
+
+export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
+  NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun];

@@ -1,0 +1,57 @@
+import { Module, Controller, Post, Inject } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
+import { AppDataSource } from './data-source';
+import { ENTITIES, LedgerRun, TradeDay } from './entities';
+import { seed } from './seed';
+import { ReviewModule, ReviewService } from './modules/review/review.controller';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+@Controller('api')
+export class RunController {
+  constructor(
+    @InjectRepository(LedgerRun) private runs: Repository<LedgerRun>,
+    @InjectRepository(TradeDay) private days: Repository<TradeDay>,
+    private readonly review: ReviewService,
+  ) {}
+
+  @Post('run')
+  async run() {
+    const day = await this.days.find({ order: { date: 'DESC' }, take: 1 });
+    const run = this.runs.create({
+      tradeDayId: day[0].id,
+      startedAt: new Date().toISOString(),
+      status: 'running',
+    });
+    await this.runs.save(run);
+
+    const [a, t, n, o, r, f] = await Promise.all([
+      this.review.attributions(), this.review.topics(), this.review.attention(),
+      this.review.overseas(), this.review.risk(), this.review.factors(),
+    ]);
+    const summary = {
+      attributions: a.length, topics: t.length, news: n.length,
+      indices: o.indices.length, risks: r.length, factors: f.length,
+    };
+    run.finishedAt = new Date().toISOString();
+    run.status = 'done';
+    run.summaryJson = JSON.stringify(summary);
+    await this.runs.save(run);
+    return { runId: run.id, status: 'done', summary };
+  }
+}
+
+@Module({
+  imports: [
+    ScheduleModule.forRoot(),
+    TypeOrmModule.forRootAsync({
+      useFactory: () => ({ ...AppDataSource.options, autoLoadEntities: true }),
+    }),
+    TypeOrmModule.forFeature([LedgerRun, TradeDay]),
+    ReviewModule,
+  ],
+  controllers: [RunController],
+  providers: [],
+})
+export class AppModule {}

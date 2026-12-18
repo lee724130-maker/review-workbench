@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>用workbuddy做了一个复盘工作台</title>
+<style>
+:root{
+  --bg:#e9eaee; --paper:#ffffff; --panel:#f7f8fa; --line:#e6e8ee; --line2:#eef0f4;
+  --ink:#1f2430; --ink2:#5b6478; --muted:#9aa2b1; --red:#d5343c; --red-soft:#fdecec;
+  --green:#12924a; --green-soft:#e8f6ee; --blue:#2f6fd0; --amber:#c8871a;
+  --radius:12px; --radius-s:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);font-size:13px;line-height:1.55;
+  display:flex;align-items:center;justify-content:center;padding:22px}
+.device{width:min(1180px,100%);height:min(800px,calc(100vh - 44px));background:var(--paper);
+  border-radius:16px;box-shadow:0 18px 60px rgba(31,36,48,.18),0 0 0 1px rgba(0,0,0,.05);
+  display:flex;flex-direction:column;overflow:hidden}
+
+/* browser chrome */
+.chrome{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:14px;padding:0 16px;
+  border-bottom:1px solid var(--line);background:#fbfbfc}
+.chrome .side-btn{display:flex;gap:14px;color:var(--ink2)}
+.icon-btn{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;color:var(--ink2);cursor:pointer}
+.icon-btn:hover{background:#eef0f4}
+.url{flex:1;max-width:520px;margin:0 auto;height:32px;background:#f1f2f5;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;gap:8px;color:var(--red);font-size:12.5px;
+  border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.url .lock{width:10px;height:12px;border:1.5px solid var(--muted);border-radius:2px;position:relative}
+.url .lock:before{content:"";position:absolute;width:6px;height:6px;border:1.5px solid var(--muted);
+  border-bottom:none;border-radius:5px 5px 0 0;left:1px;top:-6px}
+.chrome .tools{display:flex;gap:10px;color:var(--ink2)}
+.rec{display:flex;align-items:center;gap:5px;color:var(--red);font-size:11px;font-weight:500}
+.rec i{width:8px;height:8px;border-radius:50%;background:var(--red);display:block;animation:pulse 1.6s infinite}
+
+/* layout */
+.app{flex:1;display:flex;min-height:0}
+.sidebar{width:186px;flex:0 0 186px;border-right:1px solid var(--line);background:#fcfcfd;
+  display:flex;flex-direction:column;overflow-y:auto}
+.brand{padding:18px 18px 14px;border-bottom:1px solid var(--line2)}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:var(--red);display:grid;place-items:center;
+  color:#fff;font-size:17px;font-weight:500;margin-bottom:9px}
+.brand .who{font-size:14px;font-weight:500;letter-spacing:.3px}
+.brand .sub{font-size:11px;color:var(--muted);margin-top:2px}
+.nav{padding:10px 10px 16px;flex:1}
+.nav-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:8px;cursor:pointer;
+  color:var(--ink2);margin-bottom:2px;user-select:none}
+.nav-item:hover{background:#f2f3f6}
+.nav-item.active{background:#fdeeee;color:var(--red);font-weight:500}
+.nav-item .ni{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;flex:0 0 18px;
+  font-size:11px;color:#fff;font-weight:500}
+.nav-item .txt{flex:1;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-item .cnt{font-size:11px;color:var(--muted)}
+.nav-item.active .cnt{color:var(--red)}
+.nav-sep{height:1px;background:var(--line2);margin:10px 4px}
+.nav-hint{padding:8px 10px;font-size:10.5px;color:var(--muted);line-height:1.5}
+.agent-entry{margin:10px;border:1px dashed var(--line);border-radius:9px;padding:10px;text-align:center;
+  color:var(--ink2);font-size:11.5px;cursor:pointer;background:#fff}
+.agent-entry:hover{border-color:var(--red);color:var(--red)}
+.agent-entry .led{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px;
+  animation:pulse 1.8s infinite}
+
+/* stage */
+.stage{flex:1;overflow-y:auto;padding:26px 34px 40px;background:var(--paper);position:relative}
+.stage::-webkit-scrollbar,.sidebar::-webkit-scrollbar{width:8px}
+.stage::-webkit-scrollbar-thumb,.sidebar::-webkit-scrollbar-thumb{background:#dfe2e8;border-radius:8px}
+.view{display:none;animation:fade .25s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.vhead{margin-bottom:20px}
+.vhead h1{font-size:20px;font-weight:500;letter-spacing:.5px}
+.vhead p{color:var(--muted);font-size:12px;margin-top:7px;max-width:760px;line-height:1.65}
+.crumb{font-size:11px;color:var(--muted);margin-bottom:8px}
+.crumb b{color:var(--ink2);font-weight:500}
+
+/* agent cards */
+.cards{display:flex;flex-direction:column;gap:9px;max-width:820px}
+.agent-card{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 16px;cursor:pointer;transition:border-color .18s,transform .18s,box-shadow .18s}
+.agent-card:hover{border-color:#f3b9bc;transform:translateY(-1px);box-shadow:0 6px 18px rgba(213,52,60,.07)}
+.agent-card .ai{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;
+  font-size:15px;font-weight:500;flex:0 0 34px}
+.agent-card .body{flex:1;min-width:0}
+.agent-card .title{font-size:13.5px;font-weight:500;color:var(--blue);margin-bottom:3px}
+.agent-card .desc{font-size:11.5px;color:var(--ink2);line-height:1.6}
+.agent-card .go{color:var(--muted);font-size:16px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--muted);flex:0 0 6px}
+
+/* panels */
+.panel{border:1px solid var(--line);border-radius:var(--radius);background:#fff;padding:18px 20px;margin-bottom:16px}
+.panel h2{font-size:14px;font-weight:500;margin-bottom:4px}
+.panel .cap{font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+
+/* bars */
+.barrow{display:grid;grid-template-columns:88px 1fr 58px 42px;align-items:center;gap:12px;margin:9px 0;font-size:12px}
+.barrow .lbl{color:var(--ink2)}
+.barrow .track{height:14px;background:#f1f2f5;border-radius:4px;overflow:hidden}
+.barrow .fill{display:block;height:100%;border-radius:4px;background:var(--green);transition:width .7s cubic-bezier(.22,1,.36,1)}
+.barrow .pct{text-align:right;font-variant-numeric:tabular-nums}
+.barrow .num{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 11px;font-size:11.5px;
+  color:var(--ink2);cursor:pointer;user-select:none;transition:all .16s}
+.chip:hover{border-color:#c9ced8}
+.chip.on{background:var(--green-soft);border-color:#bfe3cd;color:var(--green);font-weight:500}
+.chip .k{color:var(--muted);margin-left:4px}
+.chip.on .k{color:var(--green)}
+
+/* topic cards */
+.topic{border:1px solid var(--line);border-radius:var(--radius-s);padding:13px 14px;background:#fff}
+.topic .th{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.topic .no{width:18px;height:18px;border-radius:5px;background:#f1f2f5;color:var(--ink2);
+  font-size:11px;display:grid;place-items:center}
+.topic .nm{font-size:13px;font-weight:500;flex:1}
+.topic .tabs{display:flex;gap:2px;background:#f4f5f7;border-radius:6px;padding:2px}
+.topic .tabs span{font-size:10.5px;color:var(--ink2);padding:2px 7px;border-radius:4px;cursor:pointer}
+.topic .tabs span.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.topic .row{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink2);padding:6px 0;border-top:1px solid var(--line2)}
+.topic .row .k{color:var(--muted);width:42px}
+.topic .row .exp{margin-left:auto;color:var(--blue);cursor:pointer}
+.topic .tag{display:inline-block;background:#f4f5f7;color:var(--ink2);border-radius:5px;padding:2px 7px;font-size:11px}
+.topic .tag.g{background:var(--green-soft);color:var(--green)}
+
+/* svg chart */
+.chart-wrap{border:1px solid var(--line2);border-radius:var(--radius-s);background:#fdfdfe;padding:12px}
+.chart-wrap svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:18px;font-size:11px;color:var(--ink2);margin-top:8px;justify-content:center}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+/* table */
+.tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+.tbl th{text-align:left;color:var(--muted);font-weight:400;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--line2)}
+.tbl td.barcell{width:46%}
+.minibar{height:9px;border-radius:3px;background:linear-gradient(90deg,#dfe3ea,#b9c0cf);overflow:hidden}
+.minibar i{display:block;height:100%;border-radius:3px}
+
+/* news cards */
+.news{border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px;background:#fff;transition:border-color .18s}
+.news:hover{border-color:#f0c2c4}
+.news h3{font-size:13px;font-weight:500;line-height:1.5;margin-bottom:7px}
+.news p{font-size:11px;color:var(--ink2);line-height:1.65;min-height:36px}
+.news .spark{height:26px;margin-top:10px}
+.news .spark svg{width:100%;height:26px}
+.attention-head{display:flex;align-items:flex-end;gap:16px;margin-bottom:6px}
+.big-date{font-size:34px;font-weight:500;color:var(--red);line-height:1;letter-spacing:-1px}
+.side-notes{margin-left:auto;text-align:right;font-size:11px;color:var(--ink2);line-height:1.9}
+.side-notes span{color:var(--muted);margin-left:6px}
+
+/* timeline */
+.timeline{position:relative;padding-left:24px;margin-top:8px}
+.timeline:before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.tl-node{position:relative;padding:10px 0 14px}
+.tl-node:before{content:"";position:absolute;left:-21px;top:15px;width:9px;height:9px;border-radius:50%;
+  background:#fff;border:2px solid var(--red)}
+.tl-node .t{font-size:12.5px;font-weight:500;color:var(--blue)}
+.tl-node .d{font-size:11px;color:var(--ink2);margin-top:3px}
+
+/* toast + running */
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:#1f2430;color:#fff;font-size:12px;padding:10px 18px;border-radius:8px;pointer-events:none;
+  transition:all .3s cubic-bezier(.22,1,.36,1);z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.runlog{background:#fbfbfc;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-top:14px;
+  font-size:11.5px;color:var(--ink2);display:none}
+.runlog.on{display:block}
+.runlog div{padding:3px 0;opacity:0;animation:logIn .3s forwards}
+.runlog div b{color:var(--green);font-weight:500;margin-right:6px}
+@keyframes logIn{to{opacity:1}}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 14px;font-size:12px;
+  color:var(--ink);cursor:pointer;transition:all .16s}
+.btn:hover{border-color:var(--red);color:var(--red)}
+.btn.primary{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.primary:hover{background:#c22d34;color:#fff}
+.actions{display:flex;gap:10px;align-items:center;margin-top:14px}
+.disclaimer{font-size:10.5px;color:var(--muted);border-top:1px solid var(--line2);
+  margin-top:22px;padding-top:12px}
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="chrome">
+    <div class="side-btn">
+      <div class="icon-btn" title="侧栏" onclick="toast('工作台导航已固定')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12M2 8h12M2 13h12"/></svg>
+      </div>
+    </div>
+    <div class="icon-btn" onclick="toast('后退')" title="后退">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3L5 8l5 5"/></svg>
+    </div>
+    <div class="icon-btn" onclick="toast('前进')" title="前进">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 3l5 5-5 5"/></svg>
+    </div>
+    <div class="url"><span class="lock"></span><span>用workbuddy做了一个复盘工作台</span></div>
+    <div class="icon-btn" onclick="toast('页面已刷新')" title="刷新">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 6A5.5 5.5 0 1 0 13.4 10"/><path d="M13 2v4h-4"/></svg>
+    </div>
+    <div class="tools">
+      <span class="rec"><i></i>录制中</span>
+      <div class="icon-btn" title="分享" onclick="toast('分享链接已复制')">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 10V2M5 5l3-3 3 3M3 9v4h10V9"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">✳</div>
+        <div class="who" id="brandWho">红章鱼阿法</div>
+        <div class="sub">afa 因子复盘工作台</div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="agent-entry" onclick="go('agents')"><span class="led"></span>agent 接入</div>
+    </aside>
+    <main class="stage" id="stage"></main>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ---------- data ---------- */
+const ICON_COLORS = ['#d5343c','#2f9fd0','#c8871a','#7b61c9','#12924a','#d9752b','#3a8f8f','#6b7a90'];
+
+const NAV = [
+  {id:'premarket', name:'盘前态势组', cnt:'3', group:true},
+  {id:'overview', name:'复盘归因组', cnt:'7', group:true},
+  {id:'factors', name:'因子挖掘组', cnt:'1', group:true},
+  {id:'attention', name:'今日注意力', cnt:'', note:'追一条消息从首发到...'},
+  {id:'risk', name:'一键风险扫描', cnt:'', note:'跟踪仓全量，立案 / 监管 ...'},
+  {id:'company', name:'上市公司调研', cnt:'', note:'穿透到环节：产品、客...'},
+  {id:'chain', name:'产业链挖掘', cnt:'', note:'上下游链条定位 全链...'},
+];
+
+const AGENTS = [
+  {icon:'信', color:0, title:'信源 · 传播脉络', desc:'首发信源与传播脉络。', view:'source'},
+  {icon:'审', color:1, title:'波动审美师', desc:'全市场几千只，它每天只留那一小池子「长得对」的样本——审美前置，后面的人不用重新看一遍。', view:'themes'},
+  {icon:'海', color:2, title:'海外观察员', desc:'隔夜的海外市场它替你守着，开盘前你已知道夜里发生过什么。', view:'overseas'},
+  {icon:'传', color:3, title:'共同传导推理师', desc:'从一条共因出发，跨产业链播出受影响环节', view:'chain'},
+  {icon:'因', color:4, title:'组长归因', desc:'四链七链交叉归因，涨跌不再是「感觉」，而是一份可以回看的账。', view:'themes'},
+  {icon:'温', color:5, title:'今日情绪天气数据', desc:'早盘与全天两级测温，市场情绪冷热先给你一个数。', view:'attention'},
+  {icon:'盘', color:6, title:'因子复盘工作台', desc:'因子复盘成品入口。当日因子与簇库逐日对齐，afa—规律是攒出来的，不是灵感。', view:'timeline'},
+];
+
+const FIVE = [
+  {lbl:'海外映射',pct:'0.00%',w:0,num:'0 只',c:'var(--muted)'},
+  {lbl:'热点驱动',pct:'44.55%',w:44.55,num:'49 只',c:'var(--green)'},
+  {lbl:'连板',pct:'7.27%',w:7.27,num:'8 只',c:'var(--amber)'},
+  {lbl:'独立',pct:'0.00%',w:0,num:'0 只',c:'var(--muted)'},
+  {lbl:'活跃子',pct:'48.18%',w:48.18,num:'53 只',c:'var(--blue)'},
+];
+
+const TOPICS = [
+  {name:'人形机器人',tags:['18 只','尚志电子'],chain:'FORCE 原动力大会 → T链减速器 → 灵巧手'},
+  {name:'网络安全',tags:['8 只','二大三'],chain:'Gemini Titanium 模型 → 漏洞发现 → 合作伙伴'},
+  {name:'锶傲AI',tags:['8 只','国光电气'],chain:'物理 AI pi1 → 动作进预制训练'},
+  {name:'CPO算力硬件',tags:['8 只','汇源通信'],chain:'BEST 馈线公示 → CPO 光模块'},
+];
+
+const NEWS = [
+  {t:'Meta发布MuseVideo2与MuseImage2',p:'最长30秒带声视频、720p，视频每秒0.08美元，图像每张0.01美元',k:.9},
+  {t:'可控核聚变BEST馈线公示与CFEDR评审',p:'BEST馈线7套引线罐总价1344.5万元，CFEDR评审参数Q15到30',k:1.4},
+  {t:'物理AI模型pi1发布与FORCE大会',p:'afaafa39秒到接近7分钟，动作直接进预制训练',k:.6},
+  {t:'油价跳涨与霍尔木兹油轮遇袭',p:'原油库存减210万桶、四艘油轮起火，布伦特收86.45美元涨3.81%',k:1.8},
+  {t:'NAND长协锁定与存储链暴涨',p:'长协锁住2027-2028产能过半，闪迪8客户最低合同收入939亿美元',k:1.2},
+  {t:'GeminiTitanium网络安全模型',p:'Chrome测试漏洞发现量5倍、含140个新漏洞，只给合作伙伴用',k:.8},
+];
+
+const INDEX = [
+  {lbl:'道指',pct:'+0.43%',val:'47,916.42',w:32,c:'var(--red)'},
+  {lbl:'标普500',pct:'+1.17%',val:'6,974.08',w:70,c:'var(--red)'},
+  {lbl:'纳斯达克',pct:'+1.48%',val:'23,448.50',w:100,c:'var(--red)'},
+];
+
+const SECTORS = [
+  {lbl:'存储 · 原厂与模组',code:'SNDK',pct:'+11.87%',up:true,w:100},
+  {lbl:'航空 · 客运',code:'AAL',pct:'-3.77%',up:false,w:32},
+];
+
+/* ---------- seeded rng + svg chart helpers ---------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+function steppedChart(){
+  const W=760,H=300,L=44,R=16,T=18,B=38;
+  const r=rng(20261217),n=46,pts=[];let v=2;
+  for(let i=0;i<n;i++){
+    v+=r()*2.1+.15;
+    if(i===12||i===27||i===38)v+=3.5;
+    pts.push([L+i*(W-L-R)/(n-1), H-B-v*(H-T-B)/54]);
+  }
+  const cmp=[];for(let i=0;i<n;i++){const t=i/(n-1);cmp.push([L+i*(W-L-R)/(n-1),H-B-(38-Math.sin(t*Math.PI)*26+r()*3)*(H-T-B)/54]);}
+  const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const cpath=cmp.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=path+` L ${pts[n-1][0].toFixed(1)} ${H-B} L ${L} ${H-B} Z`;
+  const dots=pts.filter((_,i)=>i%5===0||i===n-1).map((p,i)=>
+    `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" fill="#2f6fd0"/>`+
+    (i%3===0?`<text x="${p[0].toFixed(1)}" y="${(p[1]-8).toFixed(1)}" font-size="8.5" fill="#9aa2b1" text-anchor="middle">${['afaafa','电科技','核聚变','锶傲AI','CPO','AI应用'][Math.floor(i/3)%6]}</text>`:'')
+  ).join('');
+  const hours=['09:30','10:30','11:30/13:00','14:00','15:00'];
+  const xt=hours.map((h,i)=>`<text x="${L+i*(W-L-R)/(hours.length-1)}" y="${H-16}" font-size="9.5" fill="#9aa2b1" text-anchor="middle">${h}</text>`).join('');
+  const yt=[0,20,40,60].map((v,i)=>`<text x="${L-8}" y="${H-B-i*(H-T-B)/3+3}" font-size="9.5" fill="#9aa2b1" text-anchor="end">${v}</text>`).join('');
+  const grid=[0,1,2,3].map(i=>`<line x1="${L}" x2="${W-R}" y1="${H-B-i*(H-T-B)/3}" y2="${H-B-i*(H-T-B)/3}" stroke="#eef0f4" stroke-width="1"/>`).join('');
+  return `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="时序地位曲线">
+    ${grid}${yt}${xt}<path d="${area}" fill="#2f6fd0" opacity=".05"/>
+    <path d="${cpath}" fill="none" stroke="#c9ced8" stroke-width="1.3" stroke-dasharray="5 4"/>
+    <path d="${path}" fill="none" stroke="#2f6fd0" stroke-width="1.8" stroke-linejoin="round"/>${dots}
+  </svg><div class="legend"><span><i style="background:#2f6fd0"></i>当日累计涨幅</span><span><i style="background:#c9ced8"></i>指数对照</span></div></div>`;
+}
+
+function spark(seed,k){
+  const W=180,H=26,r=rng(seed),n=16,pts=[];let v=H-6;
+  for(let i=0;i<n;i++){v-= (r()-.3)*4*k; v=Math.max(4,Math.min(H-4,v));pts.push([i*(W/(n-1)),v]);}
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="#c9ced8" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="${pts[n-1][0].toFixed(1)}" cy="${pts[n-1][1].toFixed(1)}" r="2" fill="#d5343c"/></svg>`;
+}
+
+function nasdaqChart(){
+  const W=360,H=150,L=38,R=10,T=14,B=24,r=rng(77),n=67,pts=[];
+  for(let i=0;i<n;i++){
+    const t=i/(n-1);
+    let y=20+Math.sin(t*7)*8+(r()-.5)*6;
+    if(t>.45)y+= (t-.45)*70;
+    if(t>.75)y-= (t-.75)*90;
+    pts.push([L+t*(W-L-R),H-B-y]);
+  }
+  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const grid=[0,1,2].map(i=>`<line x1="${L}" x2="${W-R}" y1="${T+i*(H-T-B)/2}" y2="${T+i*(H-T-B)/2}" stroke="#eef0f4"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="纳斯达克综合近67个交易日">${grid}
+    <path d="${d}" fill="none" stroke="#12924a" stroke-width="1.6" stroke-linejoin="round"/>
+    <text x="${L}" y="${H-6}" font-size="9" fill="#9aa2b1">2026-09-14</text>
+    <text x="${W-R}" y="${H-6}" font-size="9" fill="#9aa2b1" text-anchor="end">2026-12-16</text>
+    <text x="${L}" y="${T+8}" font-size="9" fill="#9aa2b1">27,723</text>
+    <text x="${L}" y="${H-B-2}" font-size="9" fill="#9aa2b1">22,519</text></svg>`;
+}
+
+/* ---------- views ---------- */
+const V={};
+
+V.overview=()=>`
+  <div class="vhead"><div class="crumb">afa 因子复盘工作台 / <b>复盘归因组</b></div>
+  <h1>复盘归因组</h1>
+  <p>波动审美师定池 → 共同传导推理师推影响环节 → 组长归因四链七链交叉 → 因子复盘工作台归档，串成一份可回看的复盘账。</p></div>
+  <div class="cards">${AGENTS.map((a,i)=>`
+    <div class="agent-card" onclick="go('${a.view}')">
+      <div class="ai" style="background:${ICON_COLORS[a.color]}">${a.icon}</div>
+      <div class="body"><div class="title">${a.title}</div><div class="desc">${a.desc}</div></div>
+      <div class="dot"></div><div class="go">›</div>
+    </div>`).join('')}</div>
+  <div class="actions"><button class="btn primary" onclick="runFlow()">一键复盘 · 跑完整条链路</button>
+    <span style="font-size:11px;color:var(--muted)">整个流程约三四十分钟，人去忙别的，只看结论</span></div>
+  <div class="runlog" id="runlog"></div>`;
+
+V.themes=()=>`
+  <div class="vhead"><div class="crumb">复盘归因组 / <b>波动审美师 · 五档归因</b></div>
+  <h1>五档归因占比</h1>
+  <p>归因基数 110 只 · 五档是结构单位、占比是统计口径。五档互斥，相加 100.00% · 顺序定档 海外 &gt; 热点 &gt; 连板 &gt; 独立 &gt; 活跃因子（2026-12-17）</p></div>
+  <div class="panel"><h2>归因结构</h2><div class="cap">五档互斥不重复 0+49+8+0+53=110（100.00%）；热点驱动是当日主结构，活跃子为次级承接。</div>
+    ${FIVE.map(f=>`<div class="barrow"><span class="lbl">${f.lbl}</span><span class="track"><span class="fill" style="width:${f.w}%;background:${f.c}"></span></span><span class="pct">${f.pct}</span><span class="num">${f.num}</span></div>`).join('')}
+  </div>
+  <div class="panel"><h2>题材卡池</h2><div class="cap">族卡看概览 · 时序看卡位 · 身位看梯队。点卡片展开消息链与推理链。</div>
+    <div class="chips">${['母题 8 层（全量）','独立硬事件 0 0.0%','海外映射 0 0.0%','热点驱动 8 100.0%','连板题材 0 0.0%','活跃 2 族'].map((c,i)=>`<span class="chip ${i===3?'on':''}" onclick="pick(this)">${c}</span>`).join('')}</div>
+    <div class="grid2">${TOPICS.map((t,i)=>`
+      <div class="topic" onclick="toast('展开「${t.name}」的消息链与推理链')">
+        <div class="th"><span class="no">${i+1}</span><span class="nm">${t.name}</span>
+          <span class="tabs"><span class="on">族卡</span><span>时序</span><span>身位</span></span></div>
+        <div class="row"><span class="k">消息链</span><span>${t.chain}</span><span class="exp">展开 ›</span></div>
+        <div class="row"><span class="k">推理链</span><span>${t.tags[0]} · 跨环节传导已对齐</span><span class="exp">展开 ›</span></div>
+        <div class="row" style="border:none"><span class="tag g">${t.tags[0]}</span><span class="tag">${t.tags[1]}</span></div>
+      </div>`).join('')}</div>
+  </div>`;
+
+V.timeline=()=>`
+  <div class="vhead"><div class="crumb">因子复盘工作台 / <b>时序地位 · 主动挖掘</b></div>
+  <h1>时序地位图</h1><p>按指数 / 身位分布看各自的时序卡位；共因提取把科研、消息、盘面三条链对齐到同一张图上。</p></div>
+  <div class="panel"><h2>筛选</h2>
+    <div class="chips">${['活跃因子 53','连板藤 9','直连板 39','补位层 14','脉冲 0','首板（不过滤）10','非连板 53'].map((c,i)=>`<span class="chip ${i===0?'on':''}" onclick="pick(this)">${c}</span>`).join('')}</div>
+    <div class="chips">${['afaafa 18 10:30','电科技 7 10:00','可控核聚变 2 10:50','锶傲AI 8 09:40','CPO算力硬件 8 13:05','AI应用 3 09:35','锂矿 2 13:05','网络安全 5 09:55','量子密码/网络安全事件线 3 10:05'].map((c,i)=>`<span class="chip ${i===0?'on':''}" onclick="pick(this)">${c}</span>`).join('')}</div>
+    <div class="chips">${['时点相邻 0','消息在前 0','无配对 53','主因','叠加对比','按指数分布','按身位分布','共因提取'].map((c,i)=>`<span class="chip ${i===4?'on':''}" onclick="pick(this)">${c}</span>`).join('')}</div>
+    ${steppedChart()}
+    <div class="chips" style="margin-bottom:0">${['基准','涨幅 0','4.9%','涨停炸板 12亿','20日过闸 6次'].map((c,i)=>`<span class="chip ${i===3?'on':''}" onclick="pick(this)">${c}</span>`).join('')}</div>
+  </div>
+  <div class="panel"><h2>11 日行情待征</h2><div class="cap">首板一字 → 首板定调 → 最高板；无首板等级 ≤10，收板只留辨识度 ≤10。</div>
+    <table class="tbl"><thead><tr><th>序列</th><th>题材 / 因子</th><th>行为特征</th><th>强度</th><th>末次</th></tr></thead><tbody>
+    ${[['1 板','人形机器人','热点驱动 · 全身位','82','10:30'],['2 板','网络安全','消息在前 · 共因','74','09:55'],['3 板','锶傲AI','连板藤 · 补位','61','09:40'],['4 板','CPO算力硬件','海外映射 · 直连','55','13:05'],['5 板','锂矿','活跃子 · 脉冲','38','13:05']].map((r,i)=>`
+      <tr><td>${r[0]}</td><td>${r[1]}</td><td class="barcell"><div class="minibar"><i style="width:${r[3]}%;background:${i<2?'var(--red)':'var(--blue)'}"></i></div></td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}
+    </tbody></table>
+  </div>`;
+
+V.attention=()=>`
+  <div class="vhead"><div class="crumb">今日注意力 / <b>海内外市场注意力</b></div></div>
+  <div class="attention-head"><div class="big-date">12.17</div>
+    <div style="font-size:14px;font-weight:500">海内外市场注意力 <span style="color:var(--muted);font-weight:400">afaafa</span></div>
+    <div class="side-notes">四通起诉九家公司<span>12:17</span><br>Google 与 FTC 和解10亿美元<span>12:17</span><br>Anthropic 智能体团队规模化<span>12:16</span></div>
+  </div>
+  <div class="grid3">${NEWS.map((n,i)=>`
+    <div class="news"><h3>${n.t}</h3><p>${n.p}</p><div class="spark">${spark(100+i,n.k)}</div></div>`).join('')}</div>
+  <p style="text-align:center;font-size:11px;color:var(--muted);margin-top:18px">输入给它一个事件点，afaafa，传播轨迹，影响力热度，整件事的来龙去脉</p>
+  <p style="text-align:center;font-size:12px;color:var(--ink2);margin-top:4px">溯源脉络智能体</p>`;
+
+V.source=()=>`
+  <div class="vhead"><div class="crumb">复盘归因组 / <b>信源 · 传播脉络</b></div>
+  <h1>人形机器人 · 物理AI大会 + Skydive + T链丝红减速器灵巧手</h1>
+  <p>24 只标的 · 传播节点 6 — 有根据题材找信源的。</p></div>
+  <div class="panel"><h2>引擎事件</h2><div class="cap">FORCE 原动力大会（12/16-18）+ OpenAI Skydive 实时多模态推理发布（12/16）——人形机器人族产业大会与产品双源。</div>
+    <div class="grid2">
+      <div><div style="font-size:12px;font-weight:500;margin-bottom:6px">成因</div>
+        <p style="font-size:11.5px;color:var(--ink2);line-height:1.75">人形机器人 · 物理AI模型突破 + T链丝红减速器 + 灵巧手；OpenAI 新模型具身能力突破 + Physical Intelligence 发布 rt1 长程模型，物理 AI / 具身智能延续最强主线。</p></div>
+      <div><div style="font-size:12px;font-weight:500;margin-bottom:6px">时点</div>
+        <p style="font-size:11.5px;color:var(--ink2);line-height:1.75">09:35 机器人首板集中（首开股份4连板/鸣志电器2连板）；09:35 瑞芯微 10:40；10:55 中大力德冲高；10:40 襄阳轴承跟进，非开盘立脉冲。</p></div>
+    </div>
+  </div>
+  <div class="panel"><h2>传播链</h2><div class="cap">从首发到盘面，按时间顺序还原一条题材的传播路径。</div>
+    <div class="timeline">
+      <div class="tl-node"><div class="t">源头 · 首发</div><div class="d">OpenAI 实时多模态推理发布（出处：产品发布）→ 物理AI大会预热</div></div>
+      <div class="tl-node"><div class="t">媒体 · 转载解读</div><div class="d">财联社 12/17：机器人概念股集体异动，鸣志电器、北特科技、鹿山新材（出处：财经媒体）</div></div>
+      <div class="tl-node"><div class="t">盘面 · 社群放大</div><div class="d">09:35 首板集中 → 10:40 襄阳轴承跟进 → 尾盘封板播报（出处：行情数据）</div></div>
+    </div>
+  </div>`;
+
+V.overseas=()=>`
+  <div class="vhead"><div class="crumb">盘前态势组 / <b>海外观察员</b></div>
+  <h1>隔夜外盘 · 三大指数与板块</h1><p>有盯着海外市场的——开盘前你已知道夜里发生过什么。</p></div>
+  <div class="panel"><h2>② 三大指数 <span style="font-size:11px;color:var(--muted);font-weight:400">INDICES</span></h2>
+    <div class="grid2">
+      <div>${INDEX.map(x=>`<div class="barrow" style="grid-template-columns:74px 1fr 58px 66px"><span class="lbl">${x.lbl}</span><span class="track"><span class="fill" style="width:${x.w}%;background:${x.c}"></span></span><span class="pct" style="color:${x.c}">${x.pct}</span><span class="num">${x.val}</span></div>`).join('')}
+      <p style="font-size:11px;color:var(--ink2);margin-top:14px;line-height:1.7">谷歌+0.43% 报 47,916.42 · 纳指 +1.48% 报 23,448.50；三指数同步收涨，权重股窄幅收敛，美股宽基延续上行。</p></div>
+      <div><div style="font-size:12px;font-weight:500;margin-bottom:6px">纳斯达克综合 · 近 67 个交易日</div>${nasdaqChart()}
+      <p style="font-size:10.5px;color:var(--muted);margin-top:4px">收 23,448.50　区间 22,519 ~ 27,723</p></div>
+    </div>
+  </div>
+  <div class="panel"><h2>③ 板块明细 <span style="font-size:11px;color:var(--muted);font-weight:400">BY SECTOR</span></h2>
+    <div class="cap">涨幅居前 10 个板块 / 跌幅居前 4 个板块</div>
+    ${SECTORS.map(s=>`<div class="barrow"><span class="lbl">${s.lbl}</span><span class="track"><span class="fill" style="width:${s.w}%;background:${s.up?'var(--red)':'var(--green)'}"></span></span><span class="pct" style="color:${s.up?'var(--red)':'var(--green)'}">${s.pct}</span><span class="num">${s.code}</span></div>`).join('')}
+  </div>`;
+
+V.premarket=()=>`
+  <div class="vhead"><div class="crumb">afa 因子复盘工作台 / <b>盘前态势组</b></div>
+  <h1>盘前态势组</h1><p>开盘前把海外、情绪、注意力三件事一次性摆平。</p></div>
+  <div class="cards">
+    ${[['海','海外观察员','隔夜外盘、三大指数与板块明细，开盘前先知道夜里发生过什么。','overseas'],
+       ['温','今日情绪天气数据','早盘与全天两级测温，市场情绪冷热先给你一个数。','attention'],
+       ['注','今日注意力','昨日发酵到今日预期差，一屏看完海内外市场注意力。','attention']].map(a=>`
+      <div class="agent-card" onclick="go('${a[3]}')"><div class="ai" style="background:${ICON_COLORS[a[0].charCodeAt(0)%8]}">${a[0]}</div>
+      <div class="body"><div class="title">${a[1]}</div><div class="desc">${a[2]}</div></div><div class="go">›</div></div>`).join('')}
+  </div>`;
+
+V.factors=()=>`
+  <div class="vhead"><div class="crumb">afa 因子复盘工作台 / <b>因子挖掘组</b></div>
+  <h1>因子挖掘组</h1><p>主动挖掘：从热点族与身位关系里找可复用的结构因子。</p></div>
+  <div class="cards"><div class="agent-card" onclick="go('timeline')"><div class="ai" style="background:#2f6fd0">挖</div>
+    <div class="body"><div class="title">主动挖掘</div><div class="desc">从 11 日行情待征与多层交叉中，提取可回看、可对齐的因子。</div></div><div class="go">›</div></div></div>`;
+
+V.risk=()=>`
+  <div class="vhead"><div class="crumb">afa 因子复盘工作台 / <b>一键风险扫描</b></div>
+  <h1>一键风险扫描</h1><p>跟踪仓全量，立案 / 监管 / 公告风险集中提示。</p></div>
+  <div class="panel"><h2>扫描结果</h2><div class="cap">全市场逐只过一遍，命中项按严重度排序。</div>
+    ${[['高','ST 风险提示 · 2 只','连续两年亏损，触发退市风险警示','var(--red)'],['中','监管问询 · 5 只','收到交易所问询函，需关注回复进度','var(--amber)'],['低','股东减持 · 11 只','计划减持比例 1% 以内','var(--muted)']].map(r=>`
+      <div class="barrow" style="grid-template-columns:40px 160px 1fr"><span class="pct" style="color:${r[3]}">${r[0]}</span><span class="lbl">${r[1]}</span><span>${r[2]}</span></div>`).join('')}
+  </div>`;
+
+V.company=()=>`
+  <div class="vhead"><div class="crumb">afa 因子复盘工作台 / <b>上市公司调研</b></div>
+  <h1>上市公司调研</h1><p>穿透到环节：产品、客户、产能与订单。</p></div>
+  <div class="panel"><h2>调研提纲（自动生成）</h2>
+    <div class="timeline">${[['产品','公司在产业链中的位置与核心产品'],
+      ['客户','前五大客户占比与集中度变化'],['产能','在建产能、投产节奏与利用率'],
+      ['订单','在手订单与长协锁价情况']].map(x=>`<div class="tl-node"><div class="t">${x[0]}</div><div class="d">${x[1]}</div></div>`).join('')}</div>
+  </div>`;
+
+V.chain=()=>`
+  <div class="vhead"><div class="crumb">复盘归因组 / <b>共同传导推理师</b></div>
+  <h1>产业链传导</h1><p>从一条共因出发，跨产业链推出受影响环节。</p></div>
+  <div class="panel"><h2>传导路径 · 物理 AI</h2><div class="cap">共因 → 上游 → 中游 → 下游，逐环节列出受影响标的。</div>
+    <div class="timeline">${[['共因','物理 AI 模型 pi1 发布，动作直接进预制训练'],
+      ['上游','减速器 / 丝杠：T链丝红减速器、灵巧手零部件'],['中游','模组与控制器：汇源通信、鸣志电器'],
+      ['下游','整机与应用：人形机器人整机、具身智能场景']].map(x=>`<div class="tl-node"><div class="t">${x[0]}</div><div class="d">${x[1]}</div></div>`).join('')}</div>
+  </div>`;
+
+V.agents=()=>`
+  <div class="vhead"><div class="crumb">afa 因子复盘工作台 / <b>agent 接入</b></div>
+  <h1>agent 接入</h1><p>每个功能模块就是一个 Skill，输入输出统一成 JSON，方便串联和回看。</p></div>
+  <div class="panel"><h2>已接入 Agent</h2>
+    <div class="grid3">${AGENTS.map(a=>`<div class="news"><h3 style="color:var(--blue)">${a.title}</h3><p>${a.desc}</p><div style="margin-top:8px"><span class="tag g">已接入</span></div></div>`).join('')}</div>
+  </div>
+  <p class="disclaimer">数据来自公开接口，仅用于辅助复盘与记录，不构成任何投资建议。决策与责任在人。</p>`;
+
+/* ---------- render / interactions ---------- */
+function renderNav(){
+  document.getElementById('nav').innerHTML=NAV.map(n=>`
+    <div class="nav-item ${n.group?'':'nav-simple'}" onclick="go('${n.id}')" data-id="${n.id}">
+      <span class="ni" style="background:${ICON_COLORS[NAV.indexOf(n)%8]}">${n.name[0]}</span>
+      <span class="txt">${n.name}${n.note?`<div style="font-size:10px;color:var(--muted)">${n.note}</div>`:''}</span>
+      <span class="cnt">${n.cnt}</span>
+    </div>`).join('')+`<div class="nav-sep"></div><div class="nav-hint">复盘账本 · 每日 12:17 自动归档<br>规律是攒出来的，不是灵感</div>`;
+}
+function go(id){
+  if(!V[id]) id='overview';
+  try{history.replaceState(null,'','#'+id);}catch(e){}
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  let el=document.getElementById('view-'+id);
+  if(!el){el=document.createElement('section');el.className='view';el.id='view-'+id;el.innerHTML=V[id]();document.getElementById('stage').appendChild(el);}
+  el.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.id===id));
+  document.getElementById('stage').scrollTop=0;
+}
+function pick(el){
+  const group=el.parentElement;
+  group.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+}
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+function runFlow(){
+  const log=document.getElementById('runlog');if(!log)return;
+  log.classList.add('on');log.innerHTML='';
+  const steps=[
+    ['✓','波动审美师：全市场初筛 → 留下 110 只样本'],
+    ['✓','信源·传播脉络：24 只标的 / 6 个传播节点对齐'],
+    ['✓','海外观察员：隔夜三大指数与板块已归档'],
+    ['✓','共同传导推理师：跨产业链受影响环节已推出'],
+    ['✓','组长归因：四链七链交叉，五档占比 100.00%'],
+    ['✓','因子复盘工作台：当日因子写入账本，昨日结论已回流'],
+  ];
+  steps.forEach((s,i)=>setTimeout(()=>{
+    const d=document.createElement('div');d.innerHTML=`<b>${s[0]}</b>${s[1]}`;d.style.animationDelay='0s';log.appendChild(d);
+    if(i===steps.length-1)toast('复盘完成：一份可回看的账已生成');
+  },i*420));
+}
+renderNav();
+const _h=(location.hash||'').replace('#','');
+go(V[_h]?_h:'overview');
+window.addEventListener('hashchange',()=>{const h=(location.hash||'').replace('#','');if(V[h]&&h!==document.querySelector('.view.active')?.id.replace('view-',''))go(h);});
+</script>
+</body>
+</html>
