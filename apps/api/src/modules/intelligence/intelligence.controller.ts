@@ -23,6 +23,7 @@ export class IntelligenceController {
   }
   @Post('fetch') fetch() { return this.svc.fetchOnce(); }
 
+  @Get('news/:id') news(@Param('id') id: string) { return this.svc.getNewsById(Number(id)); }
   @Get('watchlist') watchlist() { return this.svc.getWatchlist(); }
   @Post('watch') addWatch(@Body() b: { keyword: string; type?: string; note?: string }) {
     return this.svc.addWatch(b.keyword.trim(), b.type || '题材', b.note || '');

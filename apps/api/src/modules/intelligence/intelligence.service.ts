@@ -156,6 +156,7 @@ export class IntelligenceService implements OnModuleInit {
   }
   async removeWatch(id: number) { await this.watch.delete(id); return { ok: true }; }
 
+  async getNewsById(id: number) { return this.feed.findOne({ where: { id } }); }
   async getAlerts(limit = 50) { return this.alerts.createQueryBuilder('a').orderBy('a.id', 'DESC').take(limit).getMany(); }
   async readAlert(id: number) { await this.alerts.update(id, { isRead: true }); return { ok: true }; }
   async readAllAlerts() { await this.alerts.update({ isRead: false }, { isRead: true }); return { ok: true }; }

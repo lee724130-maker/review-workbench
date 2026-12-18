@@ -32,6 +32,7 @@ export async function saveSession(payload: { startedAt: string; finishedAt: stri
 export const intel = {
   feed: (limit = 60, category?: string, source?: string) => api(`/intel/feed?limit=${limit}${category ? '&category=' + encodeURIComponent(category) : ''}${source ? '&source=' + encodeURIComponent(source) : ''}`),
   sources: () => api('/intel/sources'),
+  newsById: (id: number) => api(`/intel/news/${id}`),
   toggleSource: (id: string, enabled: boolean) => fetch(`${BASE}/api/intel/source/${encodeURIComponent(id)}/toggle`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
   }).then(r => r.json()),

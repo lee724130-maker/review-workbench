@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { intel } from '../api';
 import { message, Modal, Input, Select, Button } from 'antd';
 
@@ -36,6 +36,7 @@ export default function Intelligence() {
   const [lastFetch, setLastFetch] = useState('');
   const [lastBySource, setLastBySource] = useState<Record<string, number>>({});
   const [showSources, setShowSources] = useState(() => new URLSearchParams(window.location.search).has('sources'));
+  const alertReq = useRef(0);
 
   const load = useCallback(async (category = cat, source = src, silent = false) => {
     try {
@@ -84,7 +85,30 @@ export default function Intelligence() {
 
   const toggleWatch = async (id: number, enabled: boolean) => { await intel.toggleWatch(id, enabled); await load(cat, src, true); };
   const removeWatch = async (id: number) => { await intel.removeWatch(id); await load(cat, src, true); message.success('已取消关注'); };
-  const readAlert = async (id: number) => { await intel.readAlert(id); await load(cat, src, true); setDetail(null); };
+  // 标记已读只更新数据，不关闭详情弹窗（弹窗由 Modal 的 onCancel 统一关闭）
+  const markAlertRead = async (id: number) => { await intel.readAlert(id); await load(cat, src, true); };
+
+  const openAlert = (a: any) => {
+    // 先立即展示提醒自带信息，避免等待网络时弹窗空白
+    const full = feed.find(n => n.id === a.newsId);
+    setDetail(full || {
+      title: a.title,
+      source: '关注命中',
+      category: '提醒',
+      matchedWatch: JSON.stringify([a.keyword]),
+      publishedAt: a.createdAt,
+    });
+    // 当前列表未包含该资讯时，按 newsId 异步补全完整内容（原文链接等）
+    if (!full && a.newsId) {
+      const req = ++alertReq.current;
+      intel.newsById(a.newsId)
+        .then((n: any) => { if (req === alertReq.current && n) setDetail(n); })
+        .catch(() => {});
+    } else {
+      alertReq.current++;
+    }
+    if (!a.isRead) markAlertRead(a.id);
+  };
 
   const activeWatch = watch.filter(w => w.enabled);
   const enabledSources = sources.filter(s => s.enabled);
@@ -193,7 +217,7 @@ export default function Intelligence() {
         <div className="alert-list">
           {alerts.length === 0 && <div className="intel-empty">关注词命中的资讯会出现在这里。<br />这是把资讯变成行动的第一步。</div>}
           {alerts.map(a => <div className={`alert-item ${a.isRead ? 'read' : ''}`} key={a.id}
-            onClick={() => { setDetail({ title: a.title, source: '关注命中', category: '提醒', matchedWatch: JSON.stringify([a.keyword]) }); readAlert(a.id); }}>
+            onClick={() => openAlert(a)}>
             <div className="alert-kw">「{a.keyword}」命中</div>
             <div className="alert-title">{a.title}</div>
             <div className="alert-time">{fmtTime(a.createdAt)}</div>
