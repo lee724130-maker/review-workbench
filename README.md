@@ -2,6 +2,10 @@
 
 还原抖音视频《用 workbuddy 做一个复盘工作台》的全栈项目。
 
+**GitHub 仓库**：https://github.com/lee724130-maker/review-workbench
+
+**项目全景与后续开发计划**：见 [PROJECT.md](./PROJECT.md)（含"能否 7×24 不间断运行"的解答与 P0～P4 五阶段计划）。
+
 ## 技术栈
 
 React 18 + Vite + TypeScript · NestJS 10 + TypeORM · 本地 MySQL 8.4
