@@ -149,6 +149,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 
 /* 资讯深挖 */
 .mining-grid{max-width:1000px}
+.stage .ant-tabs-nav-wrap{overflow-x:auto}
+.stage .ant-tabs-nav-list{flex-wrap:nowrap;white-space:nowrap}
+.stage .ant-tabs-tab{padding:10px 12px;margin:0 2px}
+.stage .ant-tabs-tab-btn{font-size:12px}
 .thread-list{display:flex;flex-direction:column;gap:14px;margin-top:8px}
 .thread-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
 .thread-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}

@@ -29,7 +29,7 @@ export default function Simple({ kind, agents = [], go }: { kind: string; agents
           <td className="barcell"><div className="minibar"><i style={{ width: `${f.strength}%`, background: f.color }} /></div></td>
         </tr>)}</tbody>
       </table>}
-      <div className="actions"><button className="btn" onClick={() => go?.('mining')}>查看完整深挖分析 →</button></div>
+      <div className="actions"><button className="btn" onClick={() => go?.('mining?tab=factors')}>查看完整深挖分析 →</button></div>
     </div>
   </>;
 
@@ -51,7 +51,7 @@ export default function Simple({ kind, agents = [], go }: { kind: string; agents
           <div style={{ fontSize: 9.5, color: 'var(--muted)', marginTop: 2 }}>{n.signal} · {n.source}</div>
         </div>)}
       </div>)}
-      <div className="actions"><button className="btn" onClick={() => go?.('mining')}>查看完整风险分析 →</button></div>
+      <div className="actions"><button className="btn" onClick={() => go?.('mining?tab=risk')}>查看完整风险分析 →</button></div>
     </div>
   </>;
 

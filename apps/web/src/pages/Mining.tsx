@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { insights, intel } from '../api';
 import { message, Modal, Tabs, Tag, Empty, Spin } from 'antd';
 
-type TabKey = 'heat' | 'factors' | 'threads' | 'evidence' | 'brief' | 'diff';
+type TabKey = 'heat' | 'factors' | 'threads' | 'evidence' | 'brief' | 'diff' | 'risk';
 
 function fmt(iso: string) {
   if (!iso) return '';
@@ -11,13 +12,25 @@ function fmt(iso: string) {
 }
 
 export default function Mining({ go }: { go: (id: string) => void }) {
-  const [tab, setTab] = useState<TabKey>('heat');
+  // 支持从 risk 页跳转过来时通过 ?tab=risk 直接定位
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabFromUrl = searchParams.get('tab') as TabKey | null;
+  const validTabs: TabKey[] = ['heat', 'factors', 'threads', 'evidence', 'brief', 'diff', 'risk'];
+  const [tab, setTab] = useState<TabKey>(tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : 'heat');
+  // 切换标签同步到 URL，刷新后仍停留在当前标签
+  const changeTab = (k: TabKey) => {
+    setTab(k);
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', k);
+    setSearchParams(next, { replace: true });
+  };
   const [heat, setHeat] = useState<any>(null);
   const [factors, setFactors] = useState<any>(null);
   const [threads, setThreads] = useState<any>(null);
   const [evidence, setEvidence] = useState<any>(null);
   const [brief, setBrief] = useState<any>(null);
   const [diff, setDiff] = useState<any>(null);
+  const [radar, setRadar] = useState<any>(null);
   const [detail, setDetail] = useState<any>(null);
   const [topicItems, setTopicItems] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -25,11 +38,12 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const load = async () => {
     setLoading(true);
     try {
-      const [h, f, t, e, b, d] = await Promise.all([
+      const [h, f, t, e, b, d, r] = await Promise.all([
         insights.topicHeat(), insights.newsFactors(), insights.eventThreads(),
         insights.attributionEvidence(), insights.dailyBrief(), insights.platformDiff(),
+        insights.riskRadar(),
       ]);
-      setHeat(h); setFactors(f); setThreads(t); setEvidence(e); setBrief(b); setDiff(d);
+      setHeat(h); setFactors(f); setThreads(t); setEvidence(e); setBrief(b); setDiff(d); setRadar(r);
     } catch (err: any) { message.error('分析加载失败：' + err.message); }
     setLoading(false);
   };
@@ -55,6 +69,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
     { key: 'evidence', label: '④ 归因证据链', desc: '五档归因每档挂真实资讯，判断可回看可追溯' },
     { key: 'brief', label: '⑤ 盘前简报', desc: '近 24h 资讯按分类自动成稿，开盘前先看' },
     { key: 'diff', label: '⑥ 平台分歧', desc: '同一题材国内与海外报道口径差异' },
+    { key: 'risk', label: '⑦ 风险雷达', desc: '负面信号按严重度聚合，点开看原文' },
   ];
 
   return <>
@@ -64,7 +79,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       <p>14 个平台的原始资讯在这里被加工成三类产物：聚合（题材热度/平台分歧）、关联（归因证据/盘前简报）、挖掘（因子突变/事件演化）。每一条结论都能点开看到原始资讯证据。</p>
     </div>
 
-    <Tabs activeKey={tab} onChange={k => setTab(k as TabKey)} items={items.map(i => ({ key: i.key, label: <span>{i.label}</span> }))} />
+    <Tabs activeKey={tab} onChange={k => changeTab(k as TabKey)} items={items.map(i => ({ key: i.key, label: <span>{i.label}</span> }))} />
 
     {loading && <div className="loading"><Spin size="small" /> 正在分析 {heat?.total || '…'} 条资讯…</div>}
 
@@ -184,6 +199,31 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       </table>
       <div className="actions">
         <button className="btn" onClick={() => applyToPage('海外观察员', 'overseas')}>对照「海外观察员」外盘数据 →</button>
+      </div>
+    </div>}
+
+    {!loading && tab === 'risk' && radar && <div className="mining-grid">
+      <div className="panel">
+        <h2>资讯风险雷达</h2>
+        <p className="cap">从最新资讯识别制裁、立案、监管、减持等负面信号，按严重度聚合。点开可直接看原文。</p>
+        {radar.levels.map((lv: any) => <div key={lv.level} style={{ marginBottom: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: lv.color }} />
+            <span style={{ fontSize: 13, fontWeight: 500, color: lv.color }}>{lv.level}风险</span>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{lv.count} 条</span>
+          </div>
+          {lv.items.length === 0 && <div style={{ fontSize: 11, color: 'var(--muted)', padding: '6px 0' }}>暂无该级别信号</div>}
+          {lv.items.map((n: any) => <div className="feed-item" key={n.id} onClick={() => setDetail(n)} style={{ padding: '9px 12px' }}>
+            <div className="feed-title">{n.title}</div>
+            <div className="feed-top" style={{ marginBottom: 0, marginTop: 4 }}>
+              <span className="feed-time">{n.signal}</span>
+              <span className="feed-src">{n.source} · {fmt(n.publishedAt)}</span>
+            </div>
+          </div>)}
+        </div>)}
+        <div className="actions">
+          <button className="btn" onClick={() => applyToPage('一键风险扫描', 'risk')}>回到「一键风险扫描」→</button>
+        </div>
       </div>
     </div>}
 

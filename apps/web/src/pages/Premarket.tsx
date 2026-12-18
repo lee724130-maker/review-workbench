@@ -56,7 +56,7 @@ export default function Premarket({ go }: { go: (id: string) => void }) {
           </div>)}
         </div>)}
       </div>
-      <div className="actions"><button className="btn" onClick={() => go('mining')}>查看完整盘前简报 →</button></div>
+      <div className="actions"><button className="btn" onClick={() => go('mining?tab=brief')}>查看完整盘前简报 →</button></div>
     </div>
 
     <p className="disclaimer">数据来自公开接口，仅用于辅助复盘与记录，不构成任何投资建议。决策与责任在人。</p>

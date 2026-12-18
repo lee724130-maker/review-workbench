@@ -113,8 +113,10 @@ function Shell() {
   };
 
   const go = (id: string) => {
-    if (id === current) return;
-    recordEvent('访问', PAGE_NAMES[id] || id);
+    // 支持 "mining?tab=risk" 形式，跳转后由目标页读取 query 定位标签
+    const [path, query] = id.split('?');
+    if (path === current && !query) return;
+    recordEvent('访问', PAGE_NAMES[path] || path);
     nav('/' + id);
   };
 
@@ -175,7 +177,7 @@ function Shell() {
     case 'agents': page = <Simple kind="agents" agents={agents} go={go} />; break;
     case 'premarket': page = <Premarket go={go} />; break;
     case 'factors': page = <Simple kind="factors" go={go} />; break;
-    case 'risk': page = <Simple kind="risk" />; break;
+    case 'risk': page = <Simple kind="risk" go={go} />; break;
     case 'company': page = <Simple kind="company" />; break;
     case 'chain': page = <Simple kind="chain" />; break;
     default: page = <Intelligence go={go} />;
