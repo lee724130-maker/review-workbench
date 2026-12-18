@@ -197,8 +197,8 @@ function Shell() {
         <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
           <div className="brand">
             <div className="logo">✳</div>
-            <div className="who">红章鱼阿法</div>
-            <div className="sub">afa 因子复盘工作台</div>
+            <div className="who">实时资讯工作台</div>
+            <div className="sub">14 平台 · 实时聚合与深挖</div>
           </div>
           <nav className="nav">
             {NAV.map((n, i) => <div key={n.id} className={`nav-item ${current === n.id ? 'active' : ''}`} onClick={() => go(n.id)}>

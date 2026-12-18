@@ -18,7 +18,7 @@ export default function Timeline() {
 
   return <>
     <div className="vhead">
-      <div className="crumb">因子复盘工作台 / <b>时序地位 · 主动挖掘</b></div>
+      <div className="crumb">实时资讯工作台 / <b>时序地位 · 主动挖掘</b></div>
       <h1>时序地位图</h1>
       <p>按指数 / 身位分布看各自的时序卡位；共因提取把科研、消息、盘面三条链对齐到同一张图上。</p>
     </div>

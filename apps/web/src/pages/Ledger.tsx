@@ -22,7 +22,7 @@ export default function Ledger({ refreshKey }: { refreshKey: number }) {
 
   return <>
     <div className="vhead">
-      <div className="crumb">afa 因子复盘工作台 / <b>复盘账本</b></div>
+      <div className="crumb">实时资讯工作台 / <b>复盘账本</b></div>
       <h1>复盘账本</h1>
       <p>涨跌不再是「感觉」，而是一份可以回看的账。这里汇总每一次一键复盘与会话录制，逐日归档、可回看。</p>
     </div>

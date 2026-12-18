@@ -24,7 +24,7 @@ export default function Premarket({ go }: { go: (id: string) => void }) {
   useEffect(() => { insights.dailyBrief().then(setBrief).catch(() => {}); }, []);
   return <>
     <div className="vhead">
-      <div className="crumb">afa 因子复盘工作台 / <b>盘前态势组</b></div>
+      <div className="crumb">实时资讯工作台 / <b>盘前态势组</b></div>
       <h1>盘前态势组</h1>
       <p>开盘前把海外、情绪、注意力三件事一次性摆平。每个模块由独立 Agent 负责，点卡片进入对应页面。</p>
     </div>

@@ -34,7 +34,7 @@ export default function Overview({ agents, go }: { agents: any[]; go: (id: strin
 
   return <>
     <div className="vhead">
-      <div className="crumb">afa 因子复盘工作台 / <b>复盘归因组</b></div>
+      <div className="crumb">实时资讯工作台 / <b>复盘归因组</b></div>
       <h1>复盘归因组</h1>
       <p>波动审美师定池 → 共同传导推理师推影响环节 → 组长归因四链七链交叉 → 因子复盘工作台归档，串成一份可回看的复盘账。</p>
     </div>

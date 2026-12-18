@@ -116,7 +116,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
 
   return <>
     <div className="vhead">
-      <div className="crumb">afa 因子复盘工作台 / <b>情报工作台</b></div>
+      <div className="crumb">实时资讯工作台 / <b>情报工作台</b></div>
       <h1>情报工作台</h1>
       <p>让资讯为你所用：14 个平台实时抓取 → 自动分类打标 → 命中你的关注词即提醒 → 点开原文、加入关注、持续追踪。此刻的资讯是决策的起点，不是噪音。</p>
     </div>

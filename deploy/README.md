@@ -4,23 +4,25 @@
 
 > 当前状态：**代码与脚本已就绪，尚未实际部署**。等下次开工，拿到服务器资料和域名信息后按本文执行。
 
+
+
 ---
 
 ## 一、下次开工时，你需要提供的资料
 
 请在开工时一次性给我以下信息（标「必需」的缺一不可）：
 
-| # | 资料 | 用途 | 是否必需 |
-|---|---|---|---|
-| 1 | 服务器公网 IP | SSH 登录、访问地址 | 必需 |
-| 2 | SSH 登录方式：root 密码 **或** 私钥文件 | 登录服务器装 Docker、传文件 | 必需 |
-| 3 | 服务器操作系统与版本（如 Ubuntu 22.04） | 决定安装命令 | 必需 |
-| 4 | 服务器配置（几核几G、系统盘多大） | 确认能否跑 MySQL + 三个容器 | 建议 |
-| 5 | 是否已安装 Docker / docker compose | 决定要不要先装环境 | 建议 |
-| 6 | 域名（如 review.example.com） | 配 HTTPS 和正式访问地址 | 备案后必需 |
-| 7 | ICP 备案是否已通过 | 决定用 HTTP 版还是 HTTPS 版 Nginx 配置 | 必需 |
-| 8 | 如需 HTTPS：证书文件（fullchain.pem + privkey.pem）或授权我用 Let's Encrypt 自动申请 | 启用 HTTPS | 备案后必需 |
-| 9 | 是否要把本地现有资讯数据和账本迁移到服务器 | 决定是否执行数据迁移步骤 | 建议 |
+| # | 资料                                                                 | 用途                            | 是否必需  |
+| - | ------------------------------------------------------------------ | ----------------------------- | ----- |
+| 1 | 服务器公网 IP                                                           | SSH 登录、访问地址                   | 必需    |
+| 2 | SSH 登录方式：root 密码 **或** 私钥文件                                        | 登录服务器装 Docker、传文件             | 必需    |
+| 3 | 服务器操作系统与版本（如 Ubuntu 22.04）                                         | 决定安装命令                        | 必需    |
+| 4 | 服务器配置（几核几G、系统盘多大）                                                  | 确认能否跑 MySQL + 三个容器            | 建议    |
+| 5 | 是否已安装 Docker / docker compose                                      | 决定要不要先装环境                     | 建议    |
+| 6 | 域名（如 review.example.com）                                           | 配 HTTPS 和正式访问地址               | 备案后必需 |
+| 7 | ICP 备案是否已通过                                                        | 决定用 HTTP 版还是 HTTPS 版 Nginx 配置 | 必需    |
+| 8 | 如需 HTTPS：证书文件（fullchain.pem + privkey.pem）或授权我用 Let's Encrypt 自动申请 | 启用 HTTPS                      | 备案后必需 |
+| 9 | 是否要把本地现有资讯数据和账本迁移到服务器                                              | 决定是否执行数据迁移步骤                  | 建议    |
 
 > 提醒：国内服务器用域名访问必须完成 ICP 备案；备案前可以先用 `http://服务器IP` 跑起来，备案通过后切换 HTTPS 配置，无需重装。
 
@@ -79,6 +81,7 @@ vim deploy/.env
 ```
 
 填写真实值：
+
 - `MYSQL_ROOT_PASSWORD`、`DB_PASSWORD`：两个不同的强密码
 - `SITE_URL`：备案前填 `http://服务器IP`，备案后填 `https://你的域名`
 - `NGINX_CONF`：备案前 `nginx-http.conf`，备案+证书后 `nginx-https.conf`
@@ -122,13 +125,13 @@ crontab -e
 
 ## 四、日常运维
 
-| 操作 | 命令 |
-|---|---|
-| 更新代码并重启 | `bash deploy/update.sh` |
-| 查看后端日志 | `docker compose -f deploy/docker-compose.yml logs -f api` |
-| 手动备份数据库 | `bash deploy/backup.sh` |
-| 重启全部服务 | `docker compose -f deploy/docker-compose.yml --env-file deploy/.env restart` |
-| 进入数据库 | `docker compose -f deploy/docker-compose.yml exec mysql mysql -uroot -p` |
+| 操作      | 命令                                                                           |
+| ------- | ---------------------------------------------------------------------------- |
+| 更新代码并重启 | `bash deploy/update.sh`                                                      |
+| 查看后端日志  | `docker compose -f deploy/docker-compose.yml logs -f api`                    |
+| 手动备份数据库 | `bash deploy/backup.sh`                                                      |
+| 重启全部服务  | `docker compose -f deploy/docker-compose.yml --env-file deploy/.env restart` |
+| 进入数据库   | `docker compose -f deploy/docker-compose.yml exec mysql mysql -uroot -p`     |
 
 ---
 
@@ -157,6 +160,7 @@ docker compose -f deploy/docker-compose.yml exec -T mysql \
 > **关掉你的本地电脑，过 24 小时，再访问站点，资讯条数应该比部署时更多、命中提醒应该产生新的记录。**
 
 辅助检查：
+
 - `docker compose ps` 三个服务都是 Up
 - `curl http://服务器IP/api/intel/feed?limit=1` 能返回资讯
 - `docker compose logs api` 里能看到每 5 分钟的抓取日志
