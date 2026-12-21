@@ -8,6 +8,8 @@
 
 **7×24 部署**：P0 的 Docker 编排、Nginx 配置、部署脚本已备好于 [deploy/](./deploy/README.md)，含下次上线时需提供的资料清单。
 
+**同类项目调研与应用建议**：见 [RESEARCH.md](./RESEARCH.md)（GitHub 与市面同类项目对标、可借鉴优点、分四批落地方案）。
+
 ## 技术栈
 
 React 18 + Vite + TypeScript · NestJS 10 + TypeORM · 本地 MySQL 8.4
