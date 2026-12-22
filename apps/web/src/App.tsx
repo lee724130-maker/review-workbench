@@ -12,6 +12,7 @@ import Source from './pages/Source';
 import Ledger from './pages/Ledger';
 import Intelligence from './pages/Intelligence';
 import Mining from './pages/Mining';
+import Quality from './pages/Quality';
 import Simple from './pages/Simple';
 import SearchBox from './components/SearchBox';
 import { SITE_URL, SITE_HOST } from './config';
@@ -22,6 +23,7 @@ const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9
 const NAV = [
   { id: 'intelligence', name: '情报工作台', cnt: '', note: '实时资讯 · 命中提醒' },
   { id: 'mining', name: '资讯深挖', cnt: '', note: '热度 · 因子 · 事件链' },
+  { id: 'quality', name: '数据质量', cnt: '', note: '三层去重 · 源健康 · 三态' },
   { id: 'premarket', name: '盘前态势组', cnt: '3' },
   { id: 'overview', name: '复盘归因组', cnt: '7' },
   { id: 'factors', name: '因子挖掘组', cnt: '1' },
@@ -33,7 +35,7 @@ const NAV = [
 ];
 
 const PAGE_NAMES: Record<string, string> = {
-  intelligence: '情报工作台', mining: '资讯深挖', premarket: '盘前态势组', overview: '复盘归因组', factors: '因子挖掘组',
+  intelligence: '情报工作台', mining: '资讯深挖', quality: '数据质量', premarket: '盘前态势组', overview: '复盘归因组', factors: '因子挖掘组',
   attention: '今日注意力', risk: '一键风险扫描', company: '上市公司调研',
   chain: '产业链挖掘', ledger: '复盘账本', themes: '五档归因占比', timeline: '时序地位图',
   overseas: '海外观察员', sentiment: '今日情绪天气', source: '传播脉络', agents: 'agent 接入',
@@ -166,6 +168,7 @@ function Shell() {
   switch (current) {
     case 'intelligence': page = <Intelligence go={go} />; break;
     case 'mining': page = <Mining go={go} />; break;
+    case 'quality': page = <Quality />; break;
     case 'overview': page = <Overview agents={agents} go={go} />; break;
     case 'themes': page = <Themes />; break;
     case 'timeline': page = <Timeline />; break;

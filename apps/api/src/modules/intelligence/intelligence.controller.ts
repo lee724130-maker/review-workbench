@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Body, Query, Param, Module } from '@nestjs/common';
 import { IntelligenceService } from './intelligence.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { NewsFeed, WatchItem, Alert } from '../../entities';
+import { NewsFeed, WatchItem, Alert, SourceHealth } from '../../entities';
 
 @Controller('api/intel')
 export class IntelligenceController {
@@ -22,6 +22,8 @@ export class IntelligenceController {
     return this.svc.toggleSource(id, b.enabled === true);
   }
   @Post('fetch') fetch() { return this.svc.fetchOnce(); }
+  @Get('quality') quality() { return this.svc.getQuality(); }
+  @Get('dedup-test') dedupTest() { return this.svc.getDedupSelfTest(); }
 
   @Get('news/:id') news(@Param('id') id: string) { return this.svc.getNewsById(Number(id)); }
   @Get('watchlist') watchlist() { return this.svc.getWatchlist(); }
@@ -40,7 +42,7 @@ export class IntelligenceController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([NewsFeed, WatchItem, Alert])],
+  imports: [TypeOrmModule.forFeature([NewsFeed, WatchItem, Alert, SourceHealth])],
   controllers: [IntelligenceController],
   providers: [IntelligenceService],
 })

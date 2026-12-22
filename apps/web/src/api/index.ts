@@ -42,6 +42,8 @@ export const intel = {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
   }).then(r => r.json()),
   fetch: () => fetch(`${BASE}/api/intel/fetch`, { method: 'POST' }).then(r => r.json()),
+  quality: () => api('/intel/quality'),
+  dedupTest: () => api('/intel/dedup-test'),
   watchlist: () => api('/intel/watchlist'),
   addWatch: (keyword: string, type = '题材', note = '') => fetch(`${BASE}/api/intel/watch`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keyword, type, note }),

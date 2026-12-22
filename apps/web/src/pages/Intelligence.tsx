@@ -133,6 +133,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
             {auto ? '自动刷新 每60秒' : '自动刷新已关'}
           </span>
           <button className="btn" onClick={manualFetch} disabled={fetching}>{fetching ? '抓取中…' : '立即抓取'}</button>
+          <button className="btn" onClick={() => go?.('quality')}>数据质量</button>
           <button className="btn primary" onClick={() => go?.('mining')}>深挖分析 →</button>
         </div>
         <span className="stat-l">最近更新 {lastFetch || '—'} · 后端每 5 分钟自动抓取{topSources.length ? ' · ' + topSources.map(([k, v]) => `${k} ${v}`).join(' / ') : ''}</span>

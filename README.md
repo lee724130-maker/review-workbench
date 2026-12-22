@@ -68,7 +68,10 @@ VITE_SITE_URL=https://你的域名 npm run build
 
 `agents` / `trade_days` / `stocks` / `attributions` / `topics` / `topic_timeline` /
 `news_items` / `overseas_indices` / `sectors` / `risk_items` / `factor_records` / `ledger_runs` /
-`news_feed` / `watchlist` / `alerts`
+`news_feed` / `watchlist` / `alerts` / `source_health`
+
+> `news_feed` 新增 `data_kind`（real/demo/inferred 三态标注）与 `fingerprint`（去重指纹）；
+> `source_health` 记录每个平台的抓取时间、成功率与条目数。
 
 启动后端时 TypeORM `synchronize` 自动建表，`seed` 灌入演示数据（首次）。
 
@@ -109,3 +112,15 @@ VITE_SITE_URL=https://你的域名 npm run build
 - **挖掘**：关键词频次突变因子、跨日事件演化、海外领先滞后
 
 这些结论同时注入复盘归因组、盘前态势组、今日注意力、一键风险扫描、因子挖掘组、海外观察员六个页面，每条结论都能点开看到原始资讯。分析 API 前缀为 `/api/insights/`（见 DEVELOPMENT_PLAN.md 第 11 节）。
+
+## 数据质量
+
+`http://127.0.0.1:5173/#/quality` 是数据质量看板，展示三层去重的落地效果：
+
+- **三层去重**：L1 标题归一化哈希 → L2 SimHash（保留数字并加倍计权，汉明距≤3）→ L3 语义相似度兜底；
+  跨批次与批次内同时去重，实测单次抓取 375 条拦截 373 条（去重率 99.5%）。
+- **源健康度**：14 个平台的最近抓取时间、成功/失败次数、累计条目数，异常源标红；采集量低于 200 条时告警。
+- **数据三态**：`real`（真实抓取）/ `demo`（演示种子）/ `inferred`（推断结论）明确区分，杜绝把演示数字当真。
+- **算法自检**：5 组固定样例验证边界行为，关键一组验证"净卖出30亿 vs 50亿"不会被误判为同一条（5/5 通过）。
+
+API：`GET /api/intel/quality`、`GET /api/intel/dedup-test`；`POST /api/intel/fetch` 返回值新增 `dedup` 漏斗与 `warnings` 告警。

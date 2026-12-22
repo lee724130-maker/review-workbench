@@ -161,6 +161,22 @@ export class NewsFeed {
   @Column({ name: 'is_read', default: false }) isRead: boolean;
   @Column({ name: 'created_at' }) createdAt: string;
   @Column({ name: 'dedupe_key', unique: true, nullable: true }) dedupeKey: string;
+  // 数据三态：real=真实抓取 / demo=演示种子 / inferred=推断结论
+  @Column({ name: 'data_kind', default: 'real' }) dataKind: string;
+  // 去重指纹（L1 标题哈希 + L2 SimHash 分块），用于跨批次幂等
+  @Column({ name: 'fingerprint', nullable: true }) fingerprint: string;
+}
+
+@Entity('source_health')
+export class SourceHealth {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ unique: true }) source: string;
+  @Column({ name: 'last_fetch_at', nullable: true }) lastFetchAt: string;
+  @Column({ name: 'last_count', default: 0 }) lastCount: number;
+  @Column({ name: 'success_count', default: 0 }) successCount: number;
+  @Column({ name: 'fail_count', default: 0 }) failCount: number;
+  @Column({ name: 'total_items', default: 0 }) totalItems: number;
+  @Column({ name: 'last_error', nullable: true, type: 'text' }) lastError: string;
 }
 
 @Entity('watchlist')
@@ -186,4 +202,4 @@ export class Alert {
 
 export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
   NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun,
-  NewsFeed, WatchItem, Alert];
+  NewsFeed, WatchItem, Alert, SourceHealth];

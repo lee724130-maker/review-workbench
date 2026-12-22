@@ -2,8 +2,9 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Interval } from '@nestjs/schedule';
-import { NewsFeed, WatchItem, Alert } from '../../entities';
+import { NewsFeed, WatchItem, Alert, SourceHealth } from '../../entities';
 import { SOURCES, SourceDef, fetchSource, RawItem } from './sources';
+import { dedupBatch, buildExistingIndex, fingerprint, selfTest, DedupOutcome } from './dedup';
 
 const CATEGORY_RULES: [string, string[]][] = [
   ['政策', ['政策', '监管', '国务院', '央行', '证监会', '发改委', '工信部', '法案', '规划', 'regulation', 'fed', 'tariff']],
@@ -30,7 +31,12 @@ export class IntelligenceService implements OnModuleInit {
     @InjectRepository(NewsFeed) private feed: Repository<NewsFeed>,
     @InjectRepository(WatchItem) private watch: Repository<WatchItem>,
     @InjectRepository(Alert) private alerts: Repository<Alert>,
+    @InjectRepository(SourceHealth) private health: Repository<SourceHealth>,
   ) {}
+
+  // 最近一次去重统计（供数据质量看板展示）
+  private lastDedup: DedupOutcome | null = null;
+  private lastFetchAt: string | null = null;
 
   async onModuleInit() {
     const n = await this.feed.count();
@@ -54,33 +60,57 @@ export class IntelligenceService implements OnModuleInit {
     this.sourceEnabled[id] = enabled; return { ok: true, id, enabled };
   }
 
-  async fetchOnce(): Promise<{ added: number; alerts: number; total: number; bySource: Record<string, number> }> {
-    if (this.busy) return { added: 0, alerts: 0, total: await this.feed.count(), bySource: {} };
+  async fetchOnce(): Promise<{
+    added: number; alerts: number; total: number; bySource: Record<string, number>;
+    dedup: DedupOutcome | null; warnings: string[];
+  }> {
+    if (this.busy) return { added: 0, alerts: 0, total: await this.feed.count(), bySource: {}, dedup: this.lastDedup, warnings: [] };
     this.busy = true;
     let added = 0, alerts = 0;
     const bySource: Record<string, number> = {};
+    const warnings: string[] = [];
     try {
       const watches = await this.watch.find({ where: { enabled: true } });
       const active = SOURCES.filter(s => this.sourceEnabled[s.id]);
       const results = await Promise.all(active.map(async src => {
+        let count = 0, error: string | null = null;
         try {
           const items = await fetchSource(src);
-          bySource[src.name] = items.length;
+          count = items.length;
+          bySource[src.name] = count;
           return items.map(x => ({ ...x, _source: src.name }));
         } catch (e: any) {
-          this.logger.warn(`源 ${src.name} 抓取失败: ${e.message}`);
+          error = e?.message || String(e);
+          this.logger.warn(`源 ${src.name} 抓取失败: ${error}`);
           bySource[src.name] = 0;
+          warnings.push(`${src.name}: ${error}`);
           return [] as (RawItem & { _source: string })[];
+        } finally {
+          // 源健康度落库
+          await this.recordSourceHealth(src.name, count, error);
         }
       }));
       const rows = results.flat();
 
-      for (const row of rows) {
+      // 采集体检：总量过低时告警（正常 14 源应有 300+ 条）
+      const COLLECT_MIN = 200;
+      if (rows.length < COLLECT_MIN) {
+        const msg = `采集量偏低：仅 ${rows.length} 条（阈值 ${COLLECT_MIN}），本次结果可能不完整`;
+        this.logger.warn(msg);
+        warnings.push(msg);
+      }
+
+      // 三层去重：与库内已有资讯 + 本批次内部同时去重
+      const existing = await this.feed.find({ select: ['title', 'url', 'dedupeKey'] });
+      const index = buildExistingIndex(existing);
+      const { unique, outcome } = dedupBatch(rows, index);
+      this.lastDedup = outcome;
+      this.lastFetchAt = new Date().toISOString();
+
+      for (const row of unique) {
         const title = String(row.title || '').trim();
         if (!title) continue;
         const dedupeKey = String(row.url || title).slice(0, 200);
-        const exists = await this.feed.findOne({ where: { dedupeKey } });
-        if (exists) continue;
 
         const matched = watches.filter(w => title.toLowerCase().includes(w.keyword.toLowerCase()));
         const news = this.feed.create({
@@ -95,6 +125,8 @@ export class IntelligenceService implements OnModuleInit {
           isRead: false,
           createdAt: new Date().toISOString(),
           dedupeKey,
+          dataKind: 'real',
+          fingerprint: fingerprint(title),
         });
         await this.feed.save(news);
         added++;
@@ -106,8 +138,57 @@ export class IntelligenceService implements OnModuleInit {
           alerts++;
         }
       }
-      return { added, alerts, total: await this.feed.count(), bySource };
+      return { added, alerts, total: await this.feed.count(), bySource, dedup: outcome, warnings };
     } finally { this.busy = false; }
+  }
+
+  private async recordSourceHealth(name: string, count: number, error: string | null) {
+    let h = await this.health.findOne({ where: { source: name } });
+    if (!h) h = this.health.create({ source: name, lastFetchAt: new Date().toISOString(), lastCount: count, successCount: error ? 0 : 1, failCount: error ? 1 : 0, totalItems: count, lastError: error });
+    else {
+      h.lastFetchAt = new Date().toISOString();
+      h.lastCount = count;
+      h.totalItems = (h.totalItems || 0) + count;
+      if (error) { h.failCount = (h.failCount || 0) + 1; h.lastError = error; }
+      else { h.successCount = (h.successCount || 0) + 1; h.lastError = null; }
+    }
+    await this.health.save(h);
+  }
+
+  /** 去重算法自检结果 */
+  getDedupSelfTest() { return selfTest(); }
+
+  /** 数据质量看板数据：去重漏斗 + 源健康度 + 数据三态分布 */
+  async getQuality() {
+    const [total, health, dedup] = await Promise.all([
+      this.feed.count(),
+      this.health.find({ order: { lastFetchAt: 'DESC' } }),
+      Promise.resolve(this.lastDedup),
+    ]);
+    // 数据三态：当前全部为真实抓取（real）；demo/inferred 通过种子与推断层另行标注
+    const byKind = await this.feed.createQueryBuilder('n')
+      .select('n.data_kind', 'kind').addSelect('COUNT(*)', 'cnt')
+      .groupBy('n.data_kind').getRawMany();
+    const kindMap: Record<string, number> = { real: 0, demo: 0, inferred: 0 };
+    for (const r of byKind) kindMap[r.kind] = Number(r.cnt);
+    // 覆盖兜底：库里已有但未打标的算作 real
+    if (!kindMap.real && total) kindMap.real = total;
+
+    const healthySources = health.filter(h => h.failCount === 0 || h.successCount > h.failCount).length;
+    const failingSources = health.filter(h => h.lastError).length;
+    return {
+      total,
+      dataKinds: kindMap,
+      dedup: dedup || { collected: 0, urlDup: 0, l1Dup: 0, l2Dup: 0, l3Dup: 0, kept: 0, dropped: 0 },
+      lastFetchAt: this.lastFetchAt,
+      sources: health.map(h => ({
+        source: h.source, lastFetchAt: h.lastFetchAt, lastCount: h.lastCount,
+        successCount: h.successCount, failCount: h.failCount, totalItems: h.totalItems,
+        lastError: h.lastError,
+        status: h.lastError ? 'fail' : h.lastCount === 0 ? 'empty' : 'ok',
+      })),
+      summary: { healthySources, failingSources, totalSources: health.length },
+    };
   }
 
   async getFeed(limit = 60, category?: string, source?: string) {
