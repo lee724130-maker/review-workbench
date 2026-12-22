@@ -23,6 +23,7 @@ export class InsightsController {
 
   @Get('news-factors') newsFactors() { return this.svc.newsFactors(); }
   @Get('event-threads') eventThreads() { return this.svc.eventThreads(); }
+  @Get('event-cluster') eventCluster() { return this.svc.eventCluster(); }
   @Get('lead-lag') leadLag() { return this.svc.leadLag(); }
 }
 

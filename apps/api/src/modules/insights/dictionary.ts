@@ -10,7 +10,7 @@ export const TOPIC_DICT: TopicDef[] = [
   { name: '存储芯片', words: ['存储', 'nand', '闪存', '芯片', '半导体', 'dram', '内存'], color: '#d9752b' },
   { name: '网络安全', words: ['网络安全', '漏洞', '黑客', '安全模型', '漏洞发现'], color: '#12924a' },
   { name: '新能源与锂电', words: ['光伏', '锂电', '储能', '风电', '电动车', '电池', '新能源'], color: '#c8871a' },
-  { name: '核聚变', words: ['核聚变', '聚变', 'best', 'cfedr'], color: '#7b61c9' },
+  { name: '核聚变', words: ['核聚变', '聚变', 'cfedr', 'tokamak', 'iter'], color: '#7b61c9' },
   { name: '原油与能源', words: ['原油', '布伦特', '油价', '霍尔木兹', '油轮', 'opec'], color: '#d9752b' },
   { name: '美股与美联储', words: ['美股', '美联储', '纳指', '道指', '标普', '降息', '加息', '通胀', 'feds'], color: '#2f6fd0' },
   { name: '政策与监管', words: ['政策', '监管', '国务院', '央行', '证监会', '发改委', '法案', '关税', 'sanctions'], color: '#c8871a' },
@@ -64,6 +64,22 @@ export function isOverseas(source?: string): boolean {
   if (!source) return false;
   const s = source.toLowerCase();
   return OVERSEAS_HINTS.some(h => s.includes(h));
+}
+
+// 事件动作词库：用于无 K 值聚类簇的「主体-动作-影响」结构化摘要
+export const ACTION_DICT: { word: string; label: string }[] = [
+  { word: '发布', label: '发布' }, { word: '推出', label: '推出' }, { word: '上线', label: '上线' },
+  { word: '涨价', label: '提价' }, { word: '降价', label: '降价' }, { word: '降息', label: '降息' },
+  { word: '加息', label: '加息' }, { word: '制裁', label: '制裁' }, { word: '收购', label: '收购' },
+  { word: '减持', label: '减持' }, { word: '突破', label: '突破' }, { word: '中标', label: '中标' },
+  { word: '获批', label: '获批' }, { word: '立案', label: '立案' }, { word: '调查', label: '调查' },
+  { word: '合作', label: '合作' }, { word: '融资', label: '融资' }, { word: '上市', label: '上市' },
+  { word: '暂停', label: '暂停' }, { word: '限制', label: '限制' }, { word: '警告', label: '警告' },
+];
+
+export function matchAction(text: string): string[] {
+  const t = text.toLowerCase();
+  return ACTION_DICT.filter(a => t.includes(a.word)).map(a => a.label);
 }
 
 export function matchTopic(title: string): string[] {

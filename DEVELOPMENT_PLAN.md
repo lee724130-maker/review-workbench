@@ -232,3 +232,27 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **前端数据质量页** `Quality.tsx`：侧栏入口 + 情报页跳转按钮；四个统计卡、三层去重漏斗、三态 SVG 环形图、源健康度表、算法自检表。
 - **验证**：build 通过；实测第二次抓取 375 条拦截 373 条（URL 334 + L1 39，去重率 99.5%），14 源全健康，自检 5/5 通过；截图 quality-dashboard.png / quality-full.png 布局正常无报错。
 - 状态：完成，L2/L3 在真实数据中计数为 0（因同稿重复已被 URL/L1 先行拦截，属正常），能力由自检表证明。
+
+## 15. 第二批落地：分析深度升级（四因子热度 / 无K值聚类 / 自然语言晨报）
+
+用户确认"继续"，按 RESEARCH.md 四批方案推进第二批（对应 P2 分析深度升级）。本轮完成：
+
+- **四因子热度 + 动态权重**（改 `insights.service.ts` 的 `topicHeat()`，借鉴 market-signal-radar）：
+  - 四因子 = 覆盖度（命中条数）+ 爆发速度（近 24h 命中）+ 持续时长（跨天跨度）+ 媒体覆盖（来源数），各自 `log1p` 归一到 0~100（cap 为参考值非硬上限，展示时 clamp 防止溢出）。
+  - 动态权重：按各因子在题材间的标准差分配权重，常数因子（无区分度）权重趋零、方差大的因子权重升高；实测权重 coverage 28% / burst 29% / persistence 19% / breadth 23%。
+  - 返回新增 `weights` 与每条 `factors`；前端 `Mining.tsx` 热度榜顶部展示动态权重条，每条展开「覆/爆/续/媒」四因子分解条。
+- **无 K 值事件聚类**（新增 `eventCluster()`，保留 `eventThreads()` 作降级）：
+  - 流程：标题分词（英数串 + 中文 bigram，纯数字/qN token 剔除）→ 倒排索引召回候选对（跳过出现 >80 次的通用词）→ token Jaccard 相似度（阈值 0.34）建边 → 并查集连通合并；簇数由数据决定而非预设 K，能发现词库外新兴事件。
+  - 每簇结构化摘要：主体（题材名 > 中文词 > 英文词，跳过纯数字）、动作（动作词库）、影响标的（命中题材）、跨日演化时间线（首次出现/持续发酵/最新进展）、最多 5 条证据资讯。
+  - 噪音治理：过滤基金季报（Q3 2026 Commentary）、电商导购（Promo Codes/Best Gifts/×% Off）等 RSS 模板化外链；修正核聚变词库 `best`→`tokamak/iter` 误伤。实测 813 条中产出 12 个有效簇（英国投资/Anthropic 薪酬/美股夜盘/欧元区产出/港股收评等），数字簇与促销簇清除。
+  - 相似度不足无簇时降级到关键词事件链，返回 `mode: keyword-fallback` + `fallbackThreads`。
+  - 新增 `GET /api/insights/event-cluster`；前端事件演化页优先展示语义簇，关键词链作对照。
+- **自然语言晨报 + 独立引用清单**（升级 `dailyBrief()`，借鉴 market-signal-radar 的引用踩坑结论）：
+  - 晨报正文 rule 版自然语言生成：资讯总量/主题覆盖 → 密集主题 → 海外信源占比 → 风险信号 → 开盘首看一条，按句切分展示。
+  - 引用清单由检索层独立产出（每分类取最新 2 条，全局编号 `[n]`），与晨报并排展示，晨报正文显式引用 `[1]`，不依赖 LLM 自觉加引用。
+  - 返回新增 `narrative` / `citations` / `generator` / `llmReady` 字段；预留 LLM 接口（`generator` 可切 `llm`，当前 `rule` + `llmReady:false`）。
+  - 前端 `Mining.tsx` 简报页改两栏：左晨报段落 + 分类速览，右引用清单（编号可点开原文）。
+- **词库** `dictionary.ts`：新增 `ACTION_DICT` 动作词表与 `matchAction()`，供簇摘要使用。
+- **API/前端**：`insights.eventCluster()` 加入 `api/index.ts`；controller 注册 `event-cluster` 路由。
+- **验证**：`npm run build` 通过（api + web）；后端重启加载新路由，实测 topic-heat 返回四因子权重、event-cluster 产出 12 簇无噪音、daily-brief 生成 389 条晨报 + 11 条引用；Chrome headless 截图 mining-heat-v2 / mining-cluster-v2 / mining-brief-v2.png 三页布局正常无错位溢出。
+- 状态：完成。第二批四项中「无 K 值聚类 / 四因子热度 / 自然语言晨报」已落地；LLM 版晨报留接口待接模型，第三批推送与第四批产品化未开始。

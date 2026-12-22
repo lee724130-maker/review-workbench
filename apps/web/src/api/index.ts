@@ -68,6 +68,7 @@ export const insights = {
   topicEvidence: (topic: string) => api(`/insights/topic-evidence?topic=${encodeURIComponent(topic)}`),
   newsFactors: () => api('/insights/news-factors'),
   eventThreads: () => api('/insights/event-threads'),
+  eventCluster: () => api('/insights/event-cluster'),
   leadLag: () => api('/insights/lead-lag'),
 };
 

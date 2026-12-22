@@ -27,6 +27,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const [heat, setHeat] = useState<any>(null);
   const [factors, setFactors] = useState<any>(null);
   const [threads, setThreads] = useState<any>(null);
+  const [clusters, setClusters] = useState<any>(null);
   const [evidence, setEvidence] = useState<any>(null);
   const [brief, setBrief] = useState<any>(null);
   const [diff, setDiff] = useState<any>(null);
@@ -38,12 +39,12 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const load = async () => {
     setLoading(true);
     try {
-      const [h, f, t, e, b, d, r] = await Promise.all([
-        insights.topicHeat(), insights.newsFactors(), insights.eventThreads(),
+      const [h, f, t, c, e, b, d, r] = await Promise.all([
+        insights.topicHeat(), insights.newsFactors(), insights.eventThreads(), insights.eventCluster(),
         insights.attributionEvidence(), insights.dailyBrief(), insights.platformDiff(),
         insights.riskRadar(),
       ]);
-      setHeat(h); setFactors(f); setThreads(t); setEvidence(e); setBrief(b); setDiff(d); setRadar(r);
+      setHeat(h); setFactors(f); setThreads(t); setClusters(c); setEvidence(e); setBrief(b); setDiff(d); setRadar(r);
     } catch (err: any) { message.error('分析加载失败：' + err.message); }
     setLoading(false);
   };
@@ -85,21 +86,33 @@ export default function Mining({ go }: { go: (id: string) => void }) {
 
     {!loading && tab === 'heat' && heat && <div className="mining-grid">
       <div className="panel">
-        <h2>题材热度榜</h2>
-        <p className="cap">热度 = 资讯条数 × 来源广度 × 近 24h 新鲜度。共分析 {heat.total} 条资讯（已剔除异常旧数据）。点题材名查看全部命中资讯。</p>
-        <div className="barrow" style={{ gridTemplateColumns: '120px 1fr 50px 50px 46px', color: 'var(--muted)', fontSize: 10 }}>
-          <span>题材</span><span>热度</span><span>条数</span><span>来源</span><span>24h</span>
+        <h2>题材热度榜 · 四因子动态权重</h2>
+        <p className="cap">热度由覆盖度 / 爆发速度 / 持续时长 / 媒体覆盖四因子按动态权重合成（{heat.model}）。共分析 {heat.total} 条资讯（已剔除异常旧数据）。点题材名查看全部命中资讯。</p>
+        {heat.weights && <div className="weightbar">
+          <span>动态权重</span>
+          <span>覆盖度 {heat.weights.coverage}%</span>
+          <span>爆发速度 {heat.weights.burst}%</span>
+          <span>持续时长 {heat.weights.persistence}%</span>
+          <span>媒体覆盖 {heat.weights.breadth}%</span>
+        </div>}
+        <div className="barrow" style={{ gridTemplateColumns: '112px 1fr 44px 42px 40px', color: 'var(--muted)', fontSize: 10 }}>
+          <span>题材</span><span>热度 / 四因子</span><span>热度</span><span>条数</span><span>24h</span>
         </div>
         {heat.topics.filter((t: any) => t.count > 0).map((t: any) => <div key={t.name}>
-          <div className="barrow" style={{ gridTemplateColumns: '120px 1fr 50px 50px 46px' }}>
+          <div className="barrow" style={{ gridTemplateColumns: '112px 1fr 44px 42px 40px' }}>
             <span className="lbl" style={{ cursor: 'pointer', color: 'var(--blue)' }} onClick={() => openTopic(t.name)}>{t.name}</span>
             <span className="track"><span className="fill" style={{ width: `${t.heat}%`, background: t.color }} /></span>
             <span className="pct">{t.heat}</span>
             <span className="num">{t.count}</span>
             <span className="num">{t.fresh}</span>
           </div>
-          {t.latest?.[0] && <div style={{ margin: '-4px 0 10px 132px', fontSize: 10, color: 'var(--muted)' }}>
-            最新：{t.latest[0].title.slice(0, 52)}
+          {t.factors && <div className="factor-row" title="覆盖度 / 爆发 / 持续 / 媒体覆盖">
+            {(['coverage', 'burst', 'persistence', 'breadth'] as const).map((k, i) => (
+              <span className="factor" key={k}>
+                <i style={{ width: `${t.factors[k]}%`, background: t.color, opacity: 0.45 + i * 0.15 }} />
+                <em>{['覆', '爆', '续', '媒'][i]} {t.factors[k]}</em>
+              </span>
+            ))}
           </div>}
         </div>)}
         <div className="actions">
@@ -126,26 +139,50 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       </div>
     </div>}
 
-    {!loading && tab === 'threads' && threads && <div className="panel">
-      <h2>事件演化线索</h2>
-      <p className="cap">同一题材跨天出现的叙事链。连续多天发酵的题材，比单日脉冲更值得跟踪。</p>
-      {threads.threads.length === 0 && <Empty description="暂无跨天事件线索" />}
+    {!loading && tab === 'threads' && clusters && <div className="panel">
+      <h2>事件演化 · 无 K 值聚类</h2>
+      <p className="cap">
+        标题语义近邻（Jaccard ≥ {clusters.threshold}）自动建边、连通合并成簇，簇数由数据决定，
+        能发现词库外的新兴事件（当前模式：{clusters.mode === 'kless-cluster' ? '语义聚类' : '关键词降级'}，分析 {clusters.total} 条）。
+        每簇自动归纳主体 / 动作 / 影响标的与跨日时间线。
+      </p>
+      {clusters.clusters.length === 0 && <Empty description="未发现可聚类的事件簇，以下为关键词降级线索" />}
       <div className="thread-list">
-        {threads.threads.map((t: any) => <div className="thread-card" key={t.name}>
+        {clusters.clusters.map((c: any, i: number) => <div className="thread-card" key={i}>
           <div className="thread-head">
-            <span className="thread-name" style={{ color: t.color }}>{t.name}</span>
-            <span className="thread-meta">跨 {t.span} 天 · {t.total} 条资讯</span>
+            <span className="cluster-badge">簇 {i + 1}</span>
+            <span className="thread-name" style={{ color: 'var(--blue)' }}>{c.subject}</span>
+            <span className="thread-meta">{c.size} 条 · 跨 {c.span} 天 · 热度 {c.heat}</span>
+          </div>
+          <div className="cluster-summary">
+            {c.verbs.length > 0 && <span><b>动作</b> {c.verbs.join('、')}</span>}
+            {c.targets.length > 0 && <span><b>影响标的</b> {c.targets.join('、')}</span>}
+            {c.verbs.length === 0 && c.targets.length === 0 && <span><b>关键词</b> {c.keywords.join(' / ')}</span>}
           </div>
           <div className="thread-line">
-            {t.timeline.map((node: any, i: number) => <div className="thread-node" key={i} onClick={() => setDetail({ title: node.headline, source: '事件线索', category: t.name, publishedAt: node.date })}>
-              <span className="thread-dot" style={{ background: t.color }} />
+            {c.timeline.map((node: any, j: number) => <div className="thread-node" key={j} onClick={() => setDetail({ title: node.headline, source: '事件簇', category: c.subject, publishedAt: node.date })}>
+              <span className="thread-dot" style={{ background: 'var(--blue)' }} />
               <span className="thread-date">{node.date.slice(5)}</span>
               <span className="thread-stage">{node.stage}</span>
               <span className="thread-count">{node.count} 条</span>
             </div>)}
           </div>
+          <div className="cluster-evidence">
+            {c.evidence.slice(0, 3).map((n: any) => <div className="cluster-ev" key={n.id} onClick={() => setDetail(n)}>
+              <span className="feed-time">{fmt(n.publishedAt)}</span> {n.title.slice(0, 58)} <span className="feed-src">{n.source}</span>
+            </div>)}
+          </div>
         </div>)}
       </div>
+      {clusters.fallbackThreads?.length > 0 && <div className="cluster-fallback">
+        <h3>关键词降级线索（词库对照）</h3>
+        <div className="thread-list">
+          {clusters.fallbackThreads.map((t: any) => <div className="thread-card" key={t.name}>
+            <div className="thread-head"><span className="thread-name" style={{ color: t.color }}>{t.name}</span>
+              <span className="thread-meta">跨 {t.span} 天 · {t.total} 条</span></div>
+          </div>)}
+        </div>
+      </div>}
     </div>}
 
     {!loading && tab === 'evidence' && evidence && <div className="panel">
@@ -170,18 +207,36 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       </div>
     </div>}
 
-    {!loading && tab === 'brief' && brief && <div className="panel">
-      <h2>盘前简报 · {brief.window}</h2>
-      <p className="cap">从 {brief.total} 条最新资讯自动生成，按分类归档。开盘前花两分钟扫一遍，知道隔夜发生了什么。</p>
-      {brief.sections.map((s: any) => <div className="brief-section" key={s.category}>
-        <div className="brief-title">{s.category} <span>{s.count} 条</span></div>
-        {s.points.map((n: any) => <div className="brief-point" key={n.id} onClick={() => setDetail({ ...n, category: s.category })}>
-          <span className="brief-dot" />{n.text}
-          <span className="brief-src">{n.source}</span>
+    {!loading && tab === 'brief' && brief && <div className="brief-grid">
+      <div className="panel">
+        <h2>盘前晨报 · {brief.window}</h2>
+        <p className="cap">从 {brief.total} 条最新资讯自动生成的可读晨报（{brief.generator === 'llm' ? 'LLM 生成' : '规则生成'}）。引用编号 [n] 对应右侧引用清单，出处由检索层独立产出、不依赖生成模型自觉标注。</p>
+        <div className="narrative">
+          {(brief.narrative || '').split(/(?<=[。！？])/).filter(Boolean).map((sent: string, i: number) => <p key={i}>{sent}</p>)}
+        </div>
+        <h3 style={{ fontSize: 12, margin: '16px 0 6px' }}>分类速览</h3>
+        {brief.sections.map((s: any) => <div className="brief-section" key={s.category}>
+          <div className="brief-title">{s.category} <span>{s.count} 条</span></div>
+          {s.points.slice(0, 4).map((n: any) => <div className="brief-point" key={n.id} onClick={() => setDetail({ ...n, category: s.category })}>
+            <span className="brief-dot" />{n.text}
+            <span className="brief-src">{n.source}</span>
+          </div>)}
         </div>)}
-      </div>)}
-      <div className="actions">
-        <button className="btn" onClick={() => applyToPage('盘前态势组', 'premarket')}>把简报带到「盘前态势组」→</button>
+        <div className="actions">
+          <button className="btn" onClick={() => applyToPage('盘前态势组', 'premarket')}>把简报带到「盘前态势组」→</button>
+        </div>
+      </div>
+      <div className="panel">
+        <h2>引用清单</h2>
+        <p className="cap">与晨报并排展示，每条可点开看原文。编号与晨报中的 [n] 一一对应。</p>
+        {brief.citations?.map((c: any) => <div className="citation" key={c.ref} onClick={() => setDetail({ title: c.title, source: c.source, url: c.url })}>
+          <span className="citation-ref">[{c.ref}]</span>
+          <span className="citation-body">
+            <span className="citation-title">{c.title}</span>
+            <span className="citation-src">{c.source} · {c.category}</span>
+          </span>
+        </div>)}
+        {!brief.citations?.length && <Empty description="暂无引用" />}
       </div>
     </div>}
 
