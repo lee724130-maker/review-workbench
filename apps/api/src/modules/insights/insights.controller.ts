@@ -25,6 +25,7 @@ export class InsightsController {
   @Get('event-threads') eventThreads() { return this.svc.eventThreads(); }
   @Get('event-cluster') eventCluster() { return this.svc.eventCluster(); }
   @Get('lead-lag') leadLag() { return this.svc.leadLag(); }
+  @Get('report') report(@Query('topic') topic: string) { return this.svc.report(topic || ''); }
 }
 
 @Module({

@@ -6,6 +6,7 @@ import { NewsFeed, WatchItem, Alert, SourceHealth } from '../../entities';
 import { SOURCES, SourceDef, fetchSource, RawItem } from './sources';
 import { dedupBatch, buildExistingIndex, fingerprint, selfTest, DedupOutcome } from './dedup';
 import { NotifyService } from '../notify/notify.service';
+import { hitWord } from '../insights/dictionary';
 
 const CATEGORY_RULES: [string, string[]][] = [
   ['政策', ['政策', '监管', '国务院', '央行', '证监会', '发改委', '工信部', '法案', '规划', 'regulation', 'fed', 'tariff']],
@@ -16,8 +17,7 @@ const CATEGORY_RULES: [string, string[]][] = [
 ];
 
 function categorize(title: string): string {
-  const t = title.toLowerCase();
-  for (const [cat, words] of CATEGORY_RULES) if (words.some(w => t.includes(w.toLowerCase()))) return cat;
+  for (const [cat, words] of CATEGORY_RULES) if (words.some(w => hitWord(title, w))) return cat;
   return '综合';
 }
 

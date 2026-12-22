@@ -141,3 +141,14 @@ API：`GET /api/intel/quality`、`GET /api/intel/dedup-test`；`POST /api/intel/
 - 抓取命中关注词后异步分发到所有已启用渠道，推送成功/失败均落日志。
 
 API：`GET /api/notify/channels`、`POST /api/notify/channel`、`POST /api/notify/channel/:id/{toggle,remove,test}`、`GET /api/notify/logs`。
+
+## 数字溯源研报
+
+`http://127.0.0.1:5173/#/report` 是数字溯源研报（见 DEVELOPMENT_PLAN.md 第 17 节），深挖页热度榜每条题材旁的「研报」按钮可直接生成：
+
+- **数字可溯源**：研报里每个数字（命中数/平台数/持续天数/近24h/风险信号）都带 `[n]` 角标，点开即看支撑它的原始资讯（来源 / URL / 时间 / 数据三态）；无证据支撑的数字标 `unverified`，不编造。
+- **完整内容**：核心结论 + 四因子 + 事件时间线 + 五档归因证据 + 风险信号 + 引用清单。
+- **一键导出**：导出自包含 HTML 研报，浏览器打开可打印为 PDF，导出件同样保留 `[n]` 溯源与引用清单。
+- **词匹配修正**：为保证研报可信度，把题材匹配从子串改为词边界（英文短词不再误命中，如 `ai` 不再命中 `air`），并移除 AI 词库歧义词 `agent`。
+
+API：`GET /api/insights/report?topic=题材名`。

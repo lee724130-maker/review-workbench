@@ -5,7 +5,8 @@ export type TopicDef = { name: string; words: string[]; color: string };
 
 export const TOPIC_DICT: TopicDef[] = [
   { name: '人形机器人', words: ['机器人', '人形', '灵巧手', '减速器', '特斯拉', 'optimus'], color: '#12924a' },
-  { name: 'AI 与大模型', words: ['ai', '人工智能', '大模型', '模型', 'openai', 'gemini', 'chatgpt', '智能体', 'agent'], color: '#2f6fd0' },
+  // 不收裸 'agent'：英文 agent 多为"特工/代理人"，会误命中；AI 智能体由 ai / 智能体 / ai agent 覆盖
+  { name: 'AI 与大模型', words: ['ai', '人工智能', '大模型', '模型', 'openai', 'gemini', 'chatgpt', '智能体', 'ai agent'], color: '#2f6fd0' },
   { name: '算力与 CPO', words: ['算力', 'cpo', '光模块', '数据中心', 'gpu', '英伟达', 'nvidia', '服务器'], color: '#7b61c9' },
   { name: '存储芯片', words: ['存储', 'nand', '闪存', '芯片', '半导体', 'dram', '内存'], color: '#d9752b' },
   { name: '网络安全', words: ['网络安全', '漏洞', '黑客', '安全模型', '漏洞发现'], color: '#12924a' },
@@ -77,26 +78,34 @@ export const ACTION_DICT: { word: string; label: string }[] = [
   { word: '暂停', label: '暂停' }, { word: '限制', label: '限制' }, { word: '警告', label: '警告' },
 ];
 
-export function matchAction(text: string): string[] {
+/** 单词命中：中文按子串，英文/数字按词边界，避免 ai 命中 "chair"、fed 命中 "federal" 之外的
+ *  误伤（如 "air" 含 ai）。纯英文短词（≤3）尤其需要边界。 */
+export function hitWord(text: string, word: string): boolean {
   const t = text.toLowerCase();
-  return ACTION_DICT.filter(a => t.includes(a.word)).map(a => a.label);
+  const w = word.toLowerCase();
+  if (!w) return false;
+  if (/[\u4e00-\u9fa5]/.test(w)) return t.includes(w); // 中文子串
+  // 英文/数字：词边界匹配（字母数字下划线为词字符）
+  const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(t);
+}
+
+export function matchAction(text: string): string[] {
+  return ACTION_DICT.filter(a => hitWord(text, a.word)).map(a => a.label);
 }
 
 export function matchTopic(title: string): string[] {
-  const t = title.toLowerCase();
-  return TOPIC_DICT.filter(d => d.words.some(w => t.includes(w))).map(d => d.name);
+  return TOPIC_DICT.filter(d => d.words.some(w => hitWord(title, w))).map(d => d.name);
 }
 
 export function matchBucket(title: string): string[] {
-  const t = title.toLowerCase();
-  return BUCKET_RULES.filter(r => r.words.some(w => t.includes(w))).map(r => r.bucket);
+  return BUCKET_RULES.filter(r => r.words.some(w => hitWord(title, w))).map(r => r.bucket);
 }
 
 export function matchRisk(title: string): { level: '高' | '中' | '低'; title: string } | null {
-  const t = title.toLowerCase();
   // 高优先，避免同一条被低级覆盖
   for (const r of RISK_DICT) {
-    if (r.words.some(w => t.includes(w))) return { level: r.level, title: r.title };
+    if (r.words.some(w => hitWord(title, w))) return { level: r.level, title: r.title };
   }
   return null;
 }

@@ -95,18 +95,19 @@ export default function Mining({ go }: { go: (id: string) => void }) {
           <span>持续时长 {heat.weights.persistence}%</span>
           <span>媒体覆盖 {heat.weights.breadth}%</span>
         </div>}
-        <div className="barrow" style={{ gridTemplateColumns: '112px 1fr 44px 42px 40px', color: 'var(--muted)', fontSize: 10 }}>
+        <div className="barrow" style={{ gridTemplateColumns: '124px 1fr 44px 42px 40px', color: 'var(--muted)', fontSize: 10 }}>
           <span>题材</span><span>热度 / 四因子</span><span>热度</span><span>条数</span><span>24h</span>
         </div>
         {heat.topics.filter((t: any) => t.count > 0).map((t: any) => <div key={t.name}>
-          <div className="barrow" style={{ gridTemplateColumns: '112px 1fr 44px 42px 40px' }}>
-            <span className="lbl" style={{ cursor: 'pointer', color: 'var(--blue)' }} onClick={() => openTopic(t.name)}>{t.name}</span>
+          <div className="barrow" style={{ gridTemplateColumns: '124px 1fr 44px 42px 40px' }}>
+            <span className="heat-label"><span className="lbl" style={{ cursor: 'pointer', color: 'var(--blue)' }} onClick={() => openTopic(t.name)}>{t.name}</span>
+            <button className="report-mini" title="生成该题材的溯源研报" onClick={() => go(`report?topic=${encodeURIComponent(t.name)}`)}>研报</button></span>
             <span className="track"><span className="fill" style={{ width: `${t.heat}%`, background: t.color }} /></span>
             <span className="pct">{t.heat}</span>
             <span className="num">{t.count}</span>
             <span className="num">{t.fresh}</span>
           </div>
-          {t.factors && <div className="factor-row" title="覆盖度 / 爆发 / 持续 / 媒体覆盖">
+          {t.factors && <div className="factor-row" style={{ marginLeft: 136 }} title="覆盖度 / 爆发 / 持续 / 媒体覆盖">
             {(['coverage', 'burst', 'persistence', 'breadth'] as const).map((k, i) => (
               <span className="factor" key={k}>
                 <i style={{ width: `${t.factors[k]}%`, background: t.color, opacity: 0.45 + i * 0.15 }} />

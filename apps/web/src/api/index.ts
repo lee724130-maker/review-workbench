@@ -84,6 +84,7 @@ export const insights = {
   eventThreads: () => api('/insights/event-threads'),
   eventCluster: () => api('/insights/event-cluster'),
   leadLag: () => api('/insights/lead-lag'),
+  report: (topic: string) => api(`/insights/report?topic=${encodeURIComponent(topic)}`),
 };
 
 export const endpoints = {

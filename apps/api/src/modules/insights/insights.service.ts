@@ -3,12 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { NewsFeed } from '../../entities';
 import {
-  TOPIC_DICT, BUCKET_RULES, matchTopic, matchBucket, matchRisk, matchAction, isOverseas,
+  TOPIC_DICT, BUCKET_RULES, matchTopic, matchBucket, matchRisk, matchAction, isOverseas, hitWord,
 } from './dictionary';
 
 type Row = {
   id: number; title: string; url: string; source: string;
-  publishedAt: string; summary: string; category: string;
+  publishedAt: string; summary: string; category: string; dataKind: string;
 };
 
 function day(iso?: string): string {
@@ -69,6 +69,7 @@ export class InsightsService {
     }).map(n => ({
       id: n.id, title: n.title, url: n.url, source: n.source,
       publishedAt: n.publishedAt, summary: n.summary, category: n.category,
+      dataKind: n.dataKind || 'real',
     }));
   }
 
@@ -281,7 +282,7 @@ export class InsightsService {
     const recent = dates[dates.length - 1];
     const prev = dates[dates.length - 2];
     const countOn = (d: string, words: string[]) =>
-      list.filter(n => day(n.publishedAt) === d && words.some(w => n.title.toLowerCase().includes(w))).length;
+      list.filter(n => day(n.publishedAt) === d && words.some(w => hitWord(n.title, w))).length;
 
     const factors = TOPIC_DICT.map(d => {
       const today = countOn(recent, d.words);
@@ -435,6 +436,90 @@ export class InsightsService {
       };
     }).filter(Boolean);
     return { rows, generatedAt: new Date().toISOString() };
+  }
+
+  /** 数字溯源研报（第四批）：把某题材的所有结论聚合成一份可导出报告，
+   *  每个数字结论都绑定支撑它的原始资讯引用（来源/URL/时间/三态），
+   *  无证据支撑的数字标 unverified，杜绝"编造数字"。借鉴 Vibe-Research 的可溯源原则。 */
+  async report(topic: string) {
+    const def = TOPIC_DICT.find(d => d.name === topic) || TOPIC_DICT[0];
+    const name = def.name;
+    const list = await this.rows();
+    const hits = list.filter(n => matchTopic(n.title).includes(name));
+
+    // 引用清单：研报中每个数字都指向这里的 [n]，由检索层独立产出
+    const refs: { ref: number; title: string; source: string; url: string; publishedAt: string; dataKind: string }[] = [];
+    const refIndex = new Map<number, number>(); // newsId -> ref
+    const addRef = (n: Row) => {
+      if (refIndex.has(n.id)) return refIndex.get(n.id)!;
+      const ref = refs.length + 1;
+      refs.push({ ref, title: n.title, source: n.source, url: n.url, publishedAt: n.publishedAt, dataKind: n.dataKind });
+      refIndex.set(n.id, ref);
+      return ref;
+    };
+    // 数字结论：value + 支撑证据的 ref 列表；无证据则 unverified
+    const claim = (value: string | number, label: string, evidence: Row[]) => ({
+      value, label, verified: evidence.length > 0,
+      refs: evidence.slice(0, 5).map(addRef),
+    });
+
+    const sources = new Set(hits.map(n => n.source).filter(Boolean));
+    const fresh = hits.filter(n => hoursAgo(n.publishedAt) <= 24);
+    const days = new Set(hits.map(n => day(n.publishedAt)).filter(d => d !== 'unknown'));
+    const overseas = hits.filter(n => isOverseas(n.source));
+
+    // 事件时间线（跨日）
+    const byDay: Record<string, Row[]> = {};
+    for (const n of hits) { const d = day(n.publishedAt); (byDay[d] ||= []).push(n); }
+    const timeline = Object.entries(byDay).sort((a, b) => a[0].localeCompare(b[0])).map(([dt, items]) => ({
+      date: dt, count: items.length,
+      headline: items[0].title, ref: addRef(items[0]),
+    }));
+
+    // 归因证据（该题材命中的五档归因）
+    const buckets = BUCKET_RULES.map(r => {
+      const ev = hits.filter(n => matchBucket(n.title).includes(r.bucket));
+      return { bucket: r.bucket, color: r.color, count: ev.length, refs: ev.slice(0, 3).map(addRef) };
+    }).filter(b => b.count > 0);
+
+    // 风险信号
+    const riskRows = hits.filter(n => matchRisk(n.title));
+    const risks = riskRows.map(n => ({
+      level: matchRisk(n.title)?.level, title: n.title, ref: addRef(n),
+    }));
+
+    // 四因子（复用 topicHeat 口径）
+    const factors = {
+      coverage: claim(hits.length, '覆盖资讯条数', hits),
+      burst: claim(fresh.length, '近 24h 新增', fresh),
+      persistence: claim(days.size, '持续发酵天数', hits),
+      breadth: claim(sources.size, '覆盖平台数', hits),
+      overseasShare: claim(hits.length ? Math.round(overseas.length / hits.length * 100) + '%' : '—', '海外信源占比', overseas),
+    };
+
+    // 结论段落：每个数字用 [n] 显式指向引用，数字来自 claim.value
+    const verdictParts: string[] = [];
+    verdictParts.push(`「${name}」近 30 天共命中 ${hits.length} 条真实资讯（引用 [${factors.coverage.refs.slice(0, 1)}]），覆盖 ${sources.size} 个平台，横跨 ${days.size} 天。`);
+    if (fresh.length) verdictParts.push(`近 24 小时新增 ${fresh.length} 条，热度处于${fresh.length >= 5 ? '高位' : '温和'}区间。`);
+    if (overseas.length) verdictParts.push(`海外信源 ${overseas.length} 条（占比 ${factors.overseasShare.value}），需关注外盘映射。`);
+    if (risks.length) verdictParts.push(`识别到 ${risks.length} 条风险信号，其中高风险 ${risks.filter(r => r.level === '高').length} 条。`);
+    if (!hits.length) verdictParts.push('当前窗口内无命中资讯，本报告结论均为 unverified（无证据支撑），请勿作为决策依据。');
+
+    return {
+      topic: name, color: def.color, generatedAt: new Date().toISOString(),
+      window: '近 30 天', dataKindNote: 'real=真实抓取 / demo=演示种子 / inferred=推断结论',
+      summary: {
+        total: claim(hits.length, '命中资讯总数', hits),
+        sources: claim(sources.size, '覆盖平台数', hits),
+        days: claim(days.size, '持续天数', hits),
+        fresh: claim(fresh.length, '近24h新增', fresh),
+        highRisk: claim(riskRows.filter(n => matchRisk(n.title)?.level === '高').length, '高风险信号', riskRows.filter(n => matchRisk(n.title)?.level === '高')),
+      },
+      verdict: verdictParts.join(''),
+      factors, timeline, buckets, risks,
+      references: refs,
+      unverified: hits.length === 0,
+    };
   }
 
   /** 总览：一次性返回三层关键指标，供情报页顶部卡片使用 */

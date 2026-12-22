@@ -272,3 +272,21 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **安全**：webhook 不明文回显（列表脱敏），测试/发送用库内完整值；关键词可限定渠道只推特定命中。
 - **验证**：build 通过；本地 mock webhook 服务器实测——三渠道测试推送均 ok，mock 收到的 payload 格式正确（企微/钉钉 msgtype、飞书 msg_type）；触发真实抓取命中「黄金」后异步推送到 3 渠道全部成功、日志正确；webhook 脱敏正确；截图 intel-notify-panel.png 面板布局正常无错位。测试后已清理所有测试渠道与 mock 进程，交付环境渠道为空。
 - 状态：完成。第三批中「命中即时推送」已落地；「akshare/RSSHub 扩源」未做（视维护成本另议）。三步群机器人（企微/钉钉/飞书）已可用，用户填入自己群的 webhook 即可。
+
+## 17. 第四批落地：数字溯源研报（可溯源 + 导出的完整报告）
+
+用户"请继续完成未完成的任务"，按 RESEARCH.md 推进第四批第 9 项（数字溯源研报导出）。本轮完成：
+
+- **需求**：研报里每个数字要能追溯到来源，无法核实的标 unverified 而非编造；一键导出某题材完整研报（时间线 + 证据 + 因子 + 结论）。借鉴 Vibe-Research 的可溯源原则，与第一批三态标注、第二批独立引用一脉相承。
+- **后端** `GET /api/insights/report?topic=`（`insights.service.ts` 新增 `report()`）：
+  - 聚合某题材的：核心数字（命中数/平台数/持续天数/近24h/高风险）、四因子、事件时间线、五档归因证据、风险信号、引用清单。
+  - **引用层独立产出**：每条数字结论 `claim(value,label,evidence)` 绑定支撑它的资讯 `refs`（来源/URL/时间/dataKind），verified=是否有证据；无证据标 unverified。结论段用 `[n]` 显式指向引用，不依赖数字"看起来对"。
+  - `Row` 补 `dataKind`，研报可展示每条引用的三态（real/demo/inferred）。
+- **修复词匹配误命中**（重要数据质量修复，直接影响研报可信度）：
+  - `dictionary.ts` 新增 `hitWord()`：中文按子串、英文/数字按词边界，避免 `ai` 命中 "air"/"chair"、`fed` 误伤。统一替换 `matchTopic`/`matchBucket`/`matchRisk`/`matchAction`、`newsFactors().countOn`、`IntelligenceService.categorize()`。
+  - 移除 AI 词库裸词 `agent`（英文 agent 多为"特工/代理人"，误命中 "Border Patrol Agent Charged With Murder"），改由 `ai`/`智能体`/`ai agent` 覆盖。
+  - 效果：AI 题材命中 208→159 条，时间线从混入谋杀/化学新闻变为全是 AI 相关事件；核聚变词库早前已修正 best→tokamak/iter。
+- **前端** `Report.tsx`（新页）：题材选择器（来自 topic-heat）、核心结论段（数字 `[n]` 角标可点击弹原文）、关键数字卡 + 四因子卡（每卡带溯源角标与来源数）、事件时间线、归因证据、风险信号、引用清单（三态角标）；**一键导出自包含 HTML 研报**（可打印为 PDF，导出件同样带 `[n]` 溯源与引用清单）。
+  - App.tsx 导航/路由/深链 `?topic=` 接入；深挖页热度榜每条题材加「研报」快捷按钮，形成"深挖→研报"闭环。
+- **验证**：build 通过；实测 3 个题材研报（AI 159 条/人形机器人 10 条/美股 24 条/核聚变 1 条）均 verified；引用完整性自检——verdict 编号、所有 claim/时间线 refs 全部有效，30 条引用全 real；截图 report-ai.png（结论/数字卡/四因子/时间线/归因/风险/引用清单布局正常无错位）、mining-heat-report-link.png（研报入口按钮正常）。
+- 状态：完成。第四批第 9 项数字溯源研报已落地；第 10 项八宫格与第 11 项自定义信号回测未做（需真实行情数据/长期积累，另议）。
