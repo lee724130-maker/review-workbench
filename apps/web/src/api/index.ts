@@ -58,6 +58,20 @@ export const intel = {
   readAll: () => fetch(`${BASE}/api/intel/alerts/read-all`, { method: 'POST' }).then(r => r.json()),
 };
 
+export const notify = {
+  channels: () => api('/notify/channels'),
+  addChannel: (name: string, type: string, webhook: string, keywords: string[]) => fetch(`${BASE}/api/notify/channel`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, type, webhook, keywords }),
+  }).then(r => r.json()),
+  toggleChannel: (id: number, enabled: boolean) => fetch(`${BASE}/api/notify/channel/${id}/toggle`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled }),
+  }).then(r => r.json()),
+  removeChannel: (id: number) => fetch(`${BASE}/api/notify/channel/${id}/remove`, { method: 'POST' }).then(r => r.json()),
+  testChannel: (id: number) => fetch(`${BASE}/api/notify/channel/${id}/test`, { method: 'POST' }).then(r => r.json()),
+  logs: () => api('/notify/logs'),
+};
+
 export const insights = {
   overview: () => api('/insights/overview'),
   topicHeat: () => api('/insights/topic-heat'),

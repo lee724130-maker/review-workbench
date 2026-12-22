@@ -200,6 +200,29 @@ export class Alert {
   @Column({ name: 'is_read', default: false }) isRead: boolean;
 }
 
+@Entity('notify_channels')
+export class NotifyChannel {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() name: string;
+  @Column() type: string; // wecom | dingtalk | feishu
+  @Column({ type: 'text' }) webhook: string;
+  @Column({ default: true }) enabled: boolean;
+  @Column({ name: 'keywords', nullable: true, type: 'text' }) keywords: string; // JSON 数组；空=全部命中都推
+  @Column({ name: 'created_at' }) createdAt: string;
+}
+
+@Entity('notify_logs')
+export class NotifyLog {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'channel_id' }) channelId: number;
+  @Column() channel: string;
+  @Column({ nullable: true }) keyword: string;
+  @Column({ type: 'text' }) title: string;
+  @Column() status: string; // ok | fail
+  @Column({ nullable: true, type: 'text' }) error: string;
+  @Column({ name: 'created_at' }) createdAt: string;
+}
+
 export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
   NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun,
-  NewsFeed, WatchItem, Alert, SourceHealth];
+  NewsFeed, WatchItem, Alert, SourceHealth, NotifyChannel, NotifyLog];

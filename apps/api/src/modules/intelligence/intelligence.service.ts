@@ -5,6 +5,7 @@ import { Interval } from '@nestjs/schedule';
 import { NewsFeed, WatchItem, Alert, SourceHealth } from '../../entities';
 import { SOURCES, SourceDef, fetchSource, RawItem } from './sources';
 import { dedupBatch, buildExistingIndex, fingerprint, selfTest, DedupOutcome } from './dedup';
+import { NotifyService } from '../notify/notify.service';
 
 const CATEGORY_RULES: [string, string[]][] = [
   ['政策', ['政策', '监管', '国务院', '央行', '证监会', '发改委', '工信部', '法案', '规划', 'regulation', 'fed', 'tariff']],
@@ -32,6 +33,7 @@ export class IntelligenceService implements OnModuleInit {
     @InjectRepository(WatchItem) private watch: Repository<WatchItem>,
     @InjectRepository(Alert) private alerts: Repository<Alert>,
     @InjectRepository(SourceHealth) private health: Repository<SourceHealth>,
+    private readonly notify: NotifyService,
   ) {}
 
   // 最近一次去重统计（供数据质量看板展示）
@@ -69,6 +71,7 @@ export class IntelligenceService implements OnModuleInit {
     let added = 0, alerts = 0;
     const bySource: Record<string, number> = {};
     const warnings: string[] = [];
+    const pendingAlerts: { keyword: string; title: string; source: string; url: string }[] = [];
     try {
       const watches = await this.watch.find({ where: { enabled: true } });
       const active = SOURCES.filter(s => this.sourceEnabled[s.id]);
@@ -136,7 +139,16 @@ export class IntelligenceService implements OnModuleInit {
             title, createdAt: new Date().toISOString(), isRead: false,
           }));
           alerts++;
+          pendingAlerts.push({ keyword: w.keyword, title, source: news.source, url: news.url });
         }
+      }
+      // 命中提醒异步分发到已启用的群机器人渠道，不阻塞抓取主流程
+      if (pendingAlerts.length) {
+        setImmediate(() => {
+          this.notify.dispatch(pendingAlerts)
+            .then(r => { if (r.sent || r.failed) this.logger.log(`推送分发：成功 ${r.sent}，失败 ${r.failed}`); })
+            .catch(e => this.logger.warn('推送分发异常: ' + e.message));
+        });
       }
       return { added, alerts, total: await this.feed.count(), bySource, dedup: outcome, warnings };
     } finally { this.busy = false; }

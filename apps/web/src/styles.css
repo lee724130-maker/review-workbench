@@ -339,3 +339,28 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 .selftest-badge.pass{background:var(--green-soft);color:var(--green)}
 .selftest-badge.fail{background:#fdecec;color:var(--red)}
 .selftest-note{margin-top:10px;font-size:10.5px;color:var(--muted);line-height:1.6}
+
+/* 推送渠道配置 */
+.notify-panel{padding:8px 10px 12px;background:var(--panel);border-bottom:1px solid var(--line2)}
+.notify-tip{font-size:10px;color:var(--muted);line-height:1.5;margin:0 0 8px}
+.notify-item{border:1px solid var(--line2);border-radius:6px;background:#fff;padding:7px 9px;margin-bottom:6px}
+.notify-item.off{opacity:.5}
+.notify-row{display:flex;align-items:center;gap:6px}
+.notify-type{font-size:9px;color:#fff;border-radius:3px;padding:2px 5px;flex:0 0 auto}
+.notify-type[data-type=wecom]{background:#12924a}
+.notify-type[data-type=dingtalk]{background:#2f6fd0}
+.notify-type[data-type=feishu]{background:#7b61c9}
+.notify-name{font-size:11px;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-actions{display:flex;gap:8px;flex:0 0 auto}
+.notify-actions span{font-size:12px;color:var(--muted);cursor:pointer;line-height:1}
+.notify-actions span:hover{color:var(--red)}
+.notify-webhook{font-size:9px;color:var(--muted);margin-top:4px;word-break:break-all;line-height:1.4}
+.notify-form{padding:8px;border:1px dashed var(--line);border-radius:6px;margin-top:6px}
+.notify-logs{margin-top:10px;border-top:1px solid var(--line2);padding-top:7px}
+.notify-logs-head{font-size:10px;color:var(--muted);margin-bottom:4px}
+.notify-log{display:flex;align-items:center;gap:6px;font-size:9.5px;padding:3px 0;color:var(--ink2)}
+.notify-log-status{flex:0 0 12px;font-weight:bold}
+.notify-log-status.ok{color:var(--green)}
+.notify-log-status.fail{color:var(--red)}
+.notify-log-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notify-log-time{color:var(--muted);flex:0 0 auto}

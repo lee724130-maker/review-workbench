@@ -256,3 +256,19 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **API/前端**：`insights.eventCluster()` 加入 `api/index.ts`；controller 注册 `event-cluster` 路由。
 - **验证**：`npm run build` 通过（api + web）；后端重启加载新路由，实测 topic-heat 返回四因子权重、event-cluster 产出 12 簇无噪音、daily-brief 生成 389 条晨报 + 11 条引用；Chrome headless 截图 mining-heat-v2 / mining-cluster-v2 / mining-brief-v2.png 三页布局正常无错位溢出。
 - 状态：完成。第二批四项中「无 K 值聚类 / 四因子热度 / 自然语言晨报」已落地；LLM 版晨报留接口待接模型，第三批推送与第四批产品化未开始。
+
+## 16. 第三批落地：命中即时推送（群机器人）
+
+用户确认"继续下一步"，按 RESEARCH.md 推进第三批（对应 P3 触达）。本轮完成：
+
+- **需求**：提醒此前困在页面内，关掉浏览器就失效；命中关注词时即时推送到群，不必开着页面。优先做配置最简单、无需装 App 的群机器人渠道。
+- **新模块** `modules/notify/`：
+  - 实体 `notify_channels`（渠道：name/type/webhook/enabled/keywords JSON）与 `notify_logs`（推送记录：channel/keyword/title/status/error），`synchronize:true` 自动建表，注册进 ENTITIES。
+  - `NotifyService`：`listChannels`（webhook 脱敏返回，仅保留协议+主机+末尾6位）、`addChannel`（校验类型 wecom/dingtalk/feishu 与 http(s) 地址）、toggle/remove/test、`dispatch`（按渠道 keywords 过滤后批量推送）、`send`（原生 fetch + 8s 超时，成功/失败都落日志，绝不抛错中断抓取）。
+  - 三种消息体：企微/钉钉 `{msgtype:'text',text:{content}}`，飞书 `{msg_type:'text',content:{text}}`；以响应 errcode/code 判定成败。
+  - controller 6 个 API：`GET /api/notify/channels`、`POST /api/notify/channel`、`POST /api/notify/channel/:id/{toggle,remove,test}`、`GET /api/notify/logs`。
+- **挂钩抓取链路**（`IntelligenceService.fetchOnce()`）：alert 生成时收集 `pendingAlerts`，抓取完成后 `setImmediate` 异步 `notify.dispatch()`，不阻塞主流程；`IntelligenceModule` 导入 `NotifyModule` 注入服务。
+- **前端**：情报页顶栏加「推送设置」按钮；左栏加可展开「推送渠道」面板（渠道列表：类型色标/名称/脱敏 webhook/关键词过滤、启停、测试、删除、添加表单、最近推送日志）；`?notify=1` 深链展开；顺带修正 hash 路由下 `?sources=1` 深链失效（改用 `useSearchParams`）。`api/index.ts` 加 `notify.*` 接口。
+- **安全**：webhook 不明文回显（列表脱敏），测试/发送用库内完整值；关键词可限定渠道只推特定命中。
+- **验证**：build 通过；本地 mock webhook 服务器实测——三渠道测试推送均 ok，mock 收到的 payload 格式正确（企微/钉钉 msgtype、飞书 msg_type）；触发真实抓取命中「黄金」后异步推送到 3 渠道全部成功、日志正确；webhook 脱敏正确；截图 intel-notify-panel.png 面板布局正常无错位。测试后已清理所有测试渠道与 mock 进程，交付环境渠道为空。
+- 状态：完成。第三批中「命中即时推送」已落地；「akshare/RSSHub 扩源」未做（视维护成本另议）。三步群机器人（企微/钉钉/飞书）已可用，用户填入自己群的 webhook 即可。

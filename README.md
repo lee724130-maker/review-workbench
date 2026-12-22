@@ -130,3 +130,14 @@ VITE_SITE_URL=https://你的域名 npm run build
 - **算法自检**：5 组固定样例验证边界行为，关键一组验证"净卖出30亿 vs 50亿"不会被误判为同一条（5/5 通过）。
 
 API：`GET /api/intel/quality`、`GET /api/intel/dedup-test`；`POST /api/intel/fetch` 返回值新增 `dedup` 漏斗与 `warnings` 告警。
+
+## 命中即时推送
+
+情报工作台顶栏「推送设置」或左栏「推送渠道」面板可配置群机器人，命中关注词时即时推送，**不必开着页面**（见 DEVELOPMENT_PLAN.md 第 16 节）。
+
+- **支持渠道**：企业微信 / 钉钉 / 飞书群机器人，填入各自群的 Webhook 地址即可；可给渠道设关键词，只推特定命中（留空则推全部命中）。
+- **配置方式**：在对应群「添加群机器人」拿到 Webhook → 情报页「推送渠道 → 添加渠道」→ 可点「试」发测试消息验证 → 启停开关控制。
+- **安全**：Webhook 在前端列表脱敏显示（仅保留主机与末尾 6 位），完整值只存后端；推送失败记录到「最近推送」日志，不影响抓取主流程。
+- 抓取命中关注词后异步分发到所有已启用渠道，推送成功/失败均落日志。
+
+API：`GET /api/notify/channels`、`POST /api/notify/channel`、`POST /api/notify/channel/:id/{toggle,remove,test}`、`GET /api/notify/logs`。

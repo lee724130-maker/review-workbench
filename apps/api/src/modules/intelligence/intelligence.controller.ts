@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Query, Param, Module } from '@nestjs/commo
 import { IntelligenceService } from './intelligence.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NewsFeed, WatchItem, Alert, SourceHealth } from '../../entities';
+import { NotifyModule } from '../notify/notify.controller';
 
 @Controller('api/intel')
 export class IntelligenceController {
@@ -42,7 +43,7 @@ export class IntelligenceController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([NewsFeed, WatchItem, Alert, SourceHealth])],
+  imports: [TypeOrmModule.forFeature([NewsFeed, WatchItem, Alert, SourceHealth]), NotifyModule],
   controllers: [IntelligenceController],
   providers: [IntelligenceService],
 })

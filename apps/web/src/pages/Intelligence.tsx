@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { intel } from '../api';
+import { useSearchParams } from 'react-router-dom';
+import { intel, notify } from '../api';
 import { message, Modal, Input, Select, Button } from 'antd';
 
 const CATS = ['全部', '综合', '政策', '海外', '科技', '公司', '新能源'];
@@ -35,7 +36,14 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
   const [detail, setDetail] = useState<any>(null);
   const [lastFetch, setLastFetch] = useState('');
   const [lastBySource, setLastBySource] = useState<Record<string, number>>({});
-  const [showSources, setShowSources] = useState(() => new URLSearchParams(window.location.search).has('sources'));
+  const [searchParams] = useSearchParams(); // hash 路由下用 react-router 读 query（window.location.search 为空）
+  const [showSources, setShowSources] = useState(() => new URLSearchParams(window.location.search).has('sources') || searchParams.has('sources'));
+  const [showNotify, setShowNotify] = useState(() => searchParams.has('notify'));
+  const [channels, setChannels] = useState<any[]>([]);
+  const [notifyLogs, setNotifyLogs] = useState<any[]>([]);
+  const [chForm, setChForm] = useState({ name: '', type: 'wecom', webhook: '', keywords: '' });
+  const [addingCh, setAddingCh] = useState(false);
+  const [testingCh, setTestingCh] = useState<number | null>(null);
   const alertReq = useRef(0);
 
   const load = useCallback(async (category = cat, source = src, silent = false) => {
@@ -74,6 +82,38 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
     await intel.toggleSource(id, enabled);
     await load(cat, src, true);
     message.success(enabled ? '已启用该来源，下次抓取生效' : '已暂停该来源');
+  };
+
+  const loadNotify = useCallback(async () => {
+    try {
+      const [c, l] = await Promise.all([notify.channels(), notify.logs()]);
+      setChannels(c); setNotifyLogs(l);
+    } catch { /* 静默：推送面板非主流程 */ }
+  }, []);
+  useEffect(() => { loadNotify(); }, [loadNotify]);
+
+  const openNotify = () => {
+    setShowNotify(v => !v);
+    if (!showNotify) loadNotify();
+  };
+  const addChannel = async () => {
+    if (!chForm.webhook.trim()) return message.warning('请填写群机器人 webhook 地址');
+    const kws = chForm.keywords.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
+    try {
+      await notify.addChannel(chForm.name || chForm.type, chForm.type, chForm.webhook.trim(), kws);
+      setChForm({ name: '', type: 'wecom', webhook: '', keywords: '' });
+      setAddingCh(false); await loadNotify(); message.success('推送渠道已添加');
+    } catch (e: any) { message.error(e.message); }
+  };
+  const testChannel = async (id: number) => {
+    setTestingCh(id);
+    try {
+      const r: any = await notify.testChannel(id);
+      if (r.ok) message.success('测试消息已发送，请查看群聊');
+      else message.error(r.error || '测试失败');
+      await loadNotify();
+    } catch (e: any) { message.error(e.message); }
+    setTestingCh(null);
   };
 
   const addWatch = async () => {
@@ -133,6 +173,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
             {auto ? '自动刷新 每60秒' : '自动刷新已关'}
           </span>
           <button className="btn" onClick={manualFetch} disabled={fetching}>{fetching ? '抓取中…' : '立即抓取'}</button>
+          <button className="btn" onClick={openNotify}>推送设置</button>
           <button className="btn" onClick={() => go?.('quality')}>数据质量</button>
           <button className="btn primary" onClick={() => go?.('mining')}>深挖分析 →</button>
         </div>
@@ -161,6 +202,47 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
             </span>
           </div>)}
         </div>
+        <div className="source-head" onClick={openNotify}>
+          <span>推送渠道 <b>{channels.filter(c => c.enabled).length}/{channels.length}</b></span>
+          <span style={{ color: 'var(--muted)', fontSize: 10 }}>{showNotify ? '收起 ▲' : '配置 ▼'}</span>
+        </div>
+        {showNotify && <div className="notify-panel">
+          <p className="notify-tip">命中关注词时即时推送到群机器人，无需开着页面。支持企业微信 / 钉钉 / 飞书。</p>
+          {channels.length === 0 && <div className="intel-empty" style={{ padding: '12px 6px' }}>还没有渠道。<br />添加一个群机器人，命中即推。</div>}
+          {channels.map(c => <div className={`notify-item ${c.enabled ? '' : 'off'}`} key={c.id}>
+            <div className="notify-row">
+              <span className="notify-type" data-type={c.type}>{c.type === 'wecom' ? '企微' : c.type === 'dingtalk' ? '钉钉' : '飞书'}</span>
+              <span className="notify-name">{c.name}</span>
+              <span className="notify-actions">
+                <span title={c.enabled ? '暂停' : '启用'} onClick={() => notify.toggleChannel(c.id, !c.enabled).then(loadNotify)}>{c.enabled ? '◉' : '○'}</span>
+                <span title="测试推送" onClick={() => testChannel(c.id)}>{testingCh === c.id ? '…' : '试'}</span>
+                <span title="删除" onClick={() => notify.removeChannel(c.id).then(loadNotify)}>×</span>
+              </span>
+            </div>
+            <div className="notify-webhook">{c.webhook}{c.keywords ? ` · 仅推：${JSON.parse(c.keywords).join('/')}` : ' · 全部命中'}</div>
+          </div>)}
+          {!addingCh && <button className="btn" style={{ width: '100%', marginTop: 6 }} onClick={() => setAddingCh(true)}>+ 添加渠道</button>}
+          {addingCh && <div className="notify-form">
+            <Select size="small" value={chForm.type} onChange={v => setChForm(f => ({ ...f, type: v }))} style={{ width: '100%', marginBottom: 6 }}
+              options={[{ value: 'wecom', label: '企业微信' }, { value: 'dingtalk', label: '钉钉' }, { value: '飞书', label: '飞书' }]} />
+            <Input size="small" placeholder="渠道名称（可选）" value={chForm.name} onChange={e => setChForm(f => ({ ...f, name: e.target.value }))} style={{ marginBottom: 6 }} />
+            <Input size="small" placeholder="群机器人 Webhook 地址" value={chForm.webhook} onChange={e => setChForm(f => ({ ...f, webhook: e.target.value }))} style={{ marginBottom: 6 }} />
+            <Input size="small" placeholder="仅推关键词，逗号分隔（留空=全部）" value={chForm.keywords} onChange={e => setChForm(f => ({ ...f, keywords: e.target.value }))} style={{ marginBottom: 6 }} />
+            <div style={{ display: 'flex', gap: 6 }}>
+              <Button type="primary" size="small" onClick={addChannel}>保存</Button>
+              <Button size="small" onClick={() => setAddingCh(false)}>取消</Button>
+            </div>
+          </div>}
+          {notifyLogs.length > 0 && <div className="notify-logs">
+            <div className="notify-logs-head">最近推送</div>
+            {notifyLogs.slice(0, 5).map(l => <div className="notify-log" key={l.id}>
+              <span className={`notify-log-status ${l.status}`}>{l.status === 'ok' ? '✓' : '✕'}</span>
+              <span className="notify-log-title">{l.keyword} · {l.title.slice(0, 22)}</span>
+              <span className="notify-log-time">{l.channel}</span>
+            </div>)}
+          </div>}
+        </div>}
+
         <div className="source-head" onClick={() => setShowSources(v => !v)}>
           <span>来源平台 <b>{enabledSources.length}/{sources.length}</b></span>
           <span style={{ color: 'var(--muted)', fontSize: 10 }}>{showSources ? '收起 ▲' : '管理 ▼'}</span>
