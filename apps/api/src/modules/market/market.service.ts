@@ -98,7 +98,10 @@ export class MarketService {
       'https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPTA_RZRQ_LSHJ&columns=ALL&sortColumns=dim_date&sortTypes=-1&pageSize=1&pageNumber=1',
     ).catch(e => ({ __err: String(e?.message || e) }));
 
-    const [quotesR, breadthR, limitR, zbR, dtR, marginR] = await Promise.all([quotesP, breadthP, limitUpP, zbP, dtP, marginP]);
+    // 5) 沪深300 估值（蛋卷基金指数估值：PE/PB 历史分位、ROE、股息率）
+    const valuationP = this.fetchValuation().catch(e => ({ __err: String(e?.message || e) }));
+
+    const [quotesR, breadthR, limitR, zbR, dtR, marginR, valuationR] = await Promise.all([quotesP, breadthP, limitUpP, zbP, dtP, marginP, valuationP]);
 
     const cells: Cell[] = [];
     const gap = (key: string, label: string, note: string): Cell => ({
@@ -229,6 +232,11 @@ export class MarketService {
       });
     } else cells.push(gap('margin', '两融余额', marginR?.__err || '两融数据不可用'));
 
+    // ---- 沪深300 估值（不占八宫格，作为独立估值条返回；失败记 gap） ----
+    const valuation: any = valuationR && !(valuationR as any).__err
+      ? valuationR
+      : { kind: 'gap', index: '沪深300', code: 'SH000300', note: (valuationR as any)?.__err || '估值数据不可用', source: '蛋卷基金 指数估值', asOf: null };
+
     // ---- 中心：情绪温度（由上述真实数据合成，kind=inferred） ----
     const parts: { v: number; w: number }[] = [];
     if (breadth) parts.push({ v: breadth.pct, w: 35 });
@@ -277,11 +285,43 @@ export class MarketService {
         source: '由涨跌广度 / 封板率 / 涨跌停比 / 指数涨跌合成',
       },
       summary,
+      valuation,
       cells,
-      sources: ['腾讯行情 qt.gtimg.cn（指数/成交额）', '东方财富 涨跌分布 / 涨停池 / 炸板池 / 跌停池', '东方财富 融资融券（T+1）'],
+      sources: ['腾讯行情 qt.gtimg.cn（指数/成交额）', '东方财富 涨跌分布 / 涨停池 / 炸板池 / 跌停池', '东方财富 融资融券（T+1）', '蛋卷基金 指数估值（沪深300 PE/PB/分位/股息率）'],
       generatedAt: nowIso,
     };
     return data;
+  }
+
+  /** 沪深300 估值：蛋卷基金指数估值（PE/PB 及历史分位、ROE、股息率） */
+  private async fetchValuation() {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 7000);
+    try {
+      const res = await fetch('https://danjuanfunds.com/djapi/index_eva/detail/SH000300', {
+        signal: ctl.signal,
+        headers: { 'User-Agent': UA, 'Referer': 'https://danjuanfunds.com/', 'Accept': 'application/json' },
+      });
+      if (!res.ok) throw new Error('估值接口 HTTP ' + res.status);
+      const json: any = await res.json();
+      const d = json?.data;
+      if (!d || d.pe == null) throw new Error('估值接口返回为空');
+      const pePct = Number(d.pe_percentile) * 100;
+      const pbPct = Number(d.pb_percentile) * 100;
+      const dy = Number(d.yeild) * 100;
+      const ts = Number(d.ts);
+      const asOf = isFinite(ts) && ts > 0 ? new Date(ts).toISOString() : new Date().toISOString();
+      const zone = pePct < 30 ? '低估' : pePct < 70 ? '合理' : '高估';
+      return {
+        index: d.name || '沪深300', code: d.index_code || 'SH000300',
+        pe: Number(d.pe), pb: Number(d.pb),
+        pePercentile: Math.round(pePct * 10) / 10, pbPercentile: Math.round(pbPct * 10) / 10,
+        roe: d.roe != null ? Math.round(Number(d.roe) * 1000) / 10 : null,
+        dividendYield: isFinite(dy) ? Math.round(dy * 100) / 100 : null,
+        zone, tone: zone === '低估' ? 'up' : zone === '高估' ? 'down' : 'flat',
+        kind: 'real' as const, source: '蛋卷基金 指数估值', asOf,
+      };
+    } finally { clearTimeout(timer); }
   }
 
   /** 腾讯行情：返回上证/深证/沪深300/创业板 的点位、涨跌幅、成交额（万元） */

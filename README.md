@@ -89,15 +89,21 @@ VITE_SITE_URL=https://你的域名 npm run build
 
 ## 多源资讯平台
 
-情报工作台已接入 14 个平台，分三类：
+情报工作台已接入 18 个平台，分三类：
 
-- 国内财经：新浪财经、新浪·A股公司、新浪·市场动态、新浪科技、华尔街见闻
+- 国内财经：新浪财经、新浪·A股公司、新浪·市场动态、新浪科技、华尔街见闻、**东方财富·7×24**、**新浪财经·7×24**
 - 海外：CNBC、MarketWatch、Seeking Alpha、The Verge、Ars Technica、WIRED
-- 自媒体：少数派、InfoQ 中文、掘金
+- 自媒体：少数派、InfoQ 中文、掘金、**微博热搜**、**B站热门**
 
 新增平台只需在 `apps/api/src/modules/intelligence/sources.ts` 的 `SOURCES` 数组加一条配置
-（`sina` / `wallstreetcn` / `rss` / `atom` 四种适配器）；前端会自动读取平台清单。
+（`sina` / `wallstreetcn` / `em724` / `sina724` / `weibo` / `bili` / `rss` / `atom` / `rsshub` 适配器）；前端会自动读取平台清单。
 左栏「来源平台」可逐个启停，资讯流顶部可按来源筛选；`?sources=1` 可直达展开平台面板。
+
+### RSSHub 扩源（适配预留）
+
+已内置 `rsshub` 适配器与 6 条常用路由（财联社电报 / 金十数据 / 36氪快讯 / 第一财经 / 财新 / 雪球热股）。
+在根 `.env` 配置 `RSSHUB_BASE`（如 `http://127.0.0.1:1200` 或自建实例 `https://rsshub.example.com`）后重启后端即可自动启用；
+未配置时不加入源列表，不影响现有抓取。`GET /api/intel/rsshub` 查看配置状态与预置路由。
 
 ## 说明
 
@@ -157,8 +163,9 @@ API：`GET /api/insights/report?topic=题材名`。
 
 把「今日注意力」页升级为真实行情的市场状态仪表盘（`#/attention`）：上证指数、沪深300、涨跌广度、两市成交额、涨停封板率、跌停家数、最高连板、两融余额，中心格为由真实数据合成的**情绪温度**（0~100，分冰点/偏冷/中性/偏暖/过热）与一句话研判。
 
-- 数据源：腾讯行情 `qt.gtimg.cn`（指数/成交额）、东方财富 `push2ex`（涨跌分布、涨停/炸板/跌停池）、东方财富 `datacenter-web`（两融余额，T+1）。全部公开免密钥，后端 60 秒内存缓存。
+- 数据源：腾讯行情 `qt.gtimg.cn`（指数/成交额）、东方财富 `push2ex`（涨跌分布、涨停/炸板/跌停池）、东方财富 `datacenter-web`（两融余额，T+1）、蛋卷基金指数估值（沪深300 PE/PB 及历史分位、ROE、股息率）。全部公开免密钥，后端 60 秒内存缓存。
 - 每格标注数据三态（`真实` / `合成` / `缺口`）与来源、时间；单源失败只标缺口不编造，非交易日自动回退最近交易日。
+- 八宫格下方新增**沪深300 估值条**：PE / PE 历史分位 / PB / PB 分位 / ROE / 股息率与「低估 / 合理 / 高估」标签（返回字段 `valuation`，缺失记 `gap`）。
 - 页面下方保留真实「今日焦点资讯」与「实时题材热度榜」，可一键跳到情报工作台 / 资讯深挖 / 溯源研报。
 
 API：`GET /api/market/state`（缓存）、`GET /api/market/state/refresh`（强制刷新）。
@@ -167,7 +174,7 @@ API：`GET /api/market/state`（缓存）、`GET /api/market/state/refresh`（�
 
 用「指标 + 比较符 + 阈值」组合自己的交易信号（`#/signals`），如：某题材 24h 提及量 ≥ 5 且海外领先 ≥ 6 小时。系统用现有资讯与行情实时求值，并对同一规则做**近 7 日逐日滚动验证**（每天只看当日时点之前的数据，不使用未来信息）。
 
-- 指标：题材指标（24h 提及量 / 前 24h 提及量 / 24h 增速 / 近 7 天提及量 / 覆盖平台数 / 海外信源占比 / 海外领先时长 / 24h 高风险信号）与大盘指标（情绪温度 / 涨跌广度 / 涨停封板率 / 上证涨跌幅）。
+- 指标：题材指标（24h 提及量 / 前 24h 提及量 / 24h 增速 / 近 7 天提及量 / 覆盖平台数 / 海外信源占比 / 海外领先时长 / 24h 高风险信号）与大盘指标（情绪温度 / 涨跌广度 / 涨停封板率 / 上证涨跌幅 / 沪深300 PE 分位 / 沪深300 股息率）。
 - 条件间为「且」；缺失值不当作 0，直接判不命中；只有大盘条件时命中记「全市场」。
 - 每个命中给出各条件指标值与证据资讯外链；回测输出近 7 日命中天数与每日命中题材。
 - 首次启动空表自动预置 3 个示例信号（海外领先+持续发酵 / 情绪冰点+风险升温 / 提及量突增）。
@@ -182,3 +189,31 @@ API：`GET /api/signals`、`GET /api/signals/evaluate`、`POST /api/signals/test
 - 引用清单仍由检索层独立产出；模型正文中的 `[n]` 会校验，引用清单里不存在的编号会被剔除，避免编造出处。
 - 返回字段：`generator`（`llm` / `rule`）、`model`、`llm:{model,latencyMs,usage,fallbackReason?}`、`cached`；LLM 版缓存 10 分钟，`?refresh=1` 强制重新生成。
 - 页面：资讯深挖 → ⑤ 盘前简报，头部显示 LLM 标识与耗时，`[n]` 角标可点击查看引用原文，支持「重新生成」。
+
+## MCP Server（AI 客户端接入）
+
+`apps/mcp/` 是一个 stdio 协议的 MCP Server，把工作台已算好的真实数据封装成 9 个只读工具，供 WorkBuddy / Claude Desktop / Cursor 等 AI 客户端直接调用：
+
+| 工具 | 作用 |
+| --- | --- |
+| `get_market_state` | 市场状态八宫格 + 情绪温度 + 沪深300 估值 |
+| `get_daily_brief` | 每日晨报（LLM 生成 + 引用清单 + 分类要点） |
+| `list_news` | 实时资讯流，支持分类 / 来源 / 关键词过滤 |
+| `get_topic_heat` | 题材热度榜（四因子热度 + 代表资讯） |
+| `get_topic_report` | 题材溯源研报（数字带 `[n]` 引用） |
+| `evaluate_signals` | 自定义信号命中 + 指标值 + 证据 + 7 日回测 |
+| `get_risk_radar` | 风险雷达（高/中/低风险资讯） |
+| `get_overview` | 资讯总览指标 |
+| `list_sources` | 资讯源列表与 RSSHub 配置状态 |
+
+启动与接入：
+
+```bash
+npm install                 # 根目录安装（workspaces 已包含 apps/mcp）
+node apps/mcp/server.mjs    # 或 npm start -w apps/mcp
+node apps/mcp/smoke-test.mjs # 冒烟测试（需后端已启动）
+```
+
+- 依赖后端 `http://127.0.0.1:3001`，可用环境变量 `WORKBENCH_API_BASE` 覆盖（部署后指向线上 API 即可）；`WORKBENCH_API_TIMEOUT_MS` 可调超时（默认 60s）。
+- AI 客户端配置示例（stdio）：`command: node`，`args: ["<项目绝对路径>/apps/mcp/server.mjs"]`，`env: { "WORKBENCH_API_BASE": "http://127.0.0.1:3001" }`。
+- 工具全部只读；后端不可达时返回明确的错误文本而非崩溃；stdout 仅输出 MCP 协议消息，日志走 stderr。

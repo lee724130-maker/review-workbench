@@ -369,3 +369,38 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **踩坑**：qwen4-max 是推理模型，首次测试 `max_tokens=64` 时 token 全被 `reasoning_tokens` 占用导致 `content` 为空（`finish_reason: length`）；正式调用用 `max_tokens=1800` 并只取 `content`。
 - **验证**：实测 `generator=llm`、`model=qwen4-max`、耗时 16.2s、usage prompt 780 / completion 1432（其中 reasoning 1033）；晨报 4 段正文引用 `[1]`~`[10]` 全部命中引用清单（11 条引用中被引 10 条）；缓存命中 12ms；`sanitizeLlmNarrative` 自测正确剔除 `[99]`/`[88]` 与 Markdown 标记；截图 `output/mining-brief-llm.png` 布局正常无溢出。
 - 状态：第 18 节 A 清单（A1 八宫格 / A2 自定义信号 / A3 LLM 晨报）全部完成。B 清单（P0 部署 / akshare 行情 / RSSHub 扩源 / MCP Server）仍待用户提供服务器资料或外部条件。
+
+## 22. 第八批落地：MCP Server + 直连公开接口扩源 + 沪深300 估值 + RSSHub 适配预留（第 18 节 B5/B6/B7）
+
+用户确认「先做吧，后续准备好上线再部署」，按 ① MCP Server → ② 直连扩源 + 沪深300 估值 → ③ RSSHub 适配预留 的顺序完成：
+
+### ① MCP Server（`apps/mcp/`，stdio）
+- 新增 workspace `apps/mcp`（根 `package.json` workspaces 加入 `apps/mcp`；依赖 `@modelcontextprotocol/sdk@1.32.3` + `zod@3.25.76`）。
+- `server.mjs`：`McpServer` + `StdioServerTransport`，`registerTool` 注册 9 个只读工具，全部调用后端 `WORKBENCH_API_BASE`（默认 `http://127.0.0.1:3001`），60s 超时；stdout 只走协议、日志走 stderr。
+  - 工具：`get_market_state`（八宫格+温度+估值，支持 refresh）、`get_daily_brief`（晨报+引用+分类要点）、`list_news`（分类/来源/关键词过滤，关键词本地匹配）、`get_topic_heat`、`get_topic_report`（溯源研报）、`evaluate_signals`（信号命中+回测）、`get_risk_radar`、`get_overview`、`list_sources`（含 RSSHub 状态）。
+  - 输出为紧凑 Markdown 文本（表格/列表），适合 LLM 直接阅读；后端不可达时返回 `isError` 文本并提示启动后端或设置 `WORKBENCH_API_BASE`。
+- `smoke-test.mjs`：真实 MCP 客户端（`Client` + `StdioClientTransport`）连接，校验 listTools 与 7 个 callTool + 不存在题材不崩溃。实测 9 项全部 PASS；错误路径（指向 39999 端口）返回明确中文错误提示。
+- 状态：完成。
+
+### ② 直连公开接口扩源（14 → 18 源）+ 沪深300 估值
+- `sources.ts`：`SourceDef.kind` 扩展 `em724 | sina724 | weibo | bili | rsshub`，新增 4 个真实源并默认启用：
+  - 东方财富·7×24（`np-listapi.eastmoney.com` fastNewsList，`showTime` 按 +08:00 解析，url 带 `code` 保证唯一）
+  - 新浪财经·7×24（`zhibo.sina.com.cn` feed.list，`【标题】正文` 拆分，无 `docurl` 时用 `id` 生成唯一 url）
+  - 微博热搜（`weibo.com/ajax/side/hotSearch`，需 `Referer: https://weibo.com/`，否则 403；过滤广告；`note` 与词条重复时不重复写入摘要）
+  - B站热门（`api.bilibili.com/x/web-interface/popular`，标题/分区/UP主/播放量/`short_link_v2`）
+- `intelligence.service.ts`：源列表改为 `getSources()` 动态读取（RSSHub 配置后可自动追加），`sourceEnabled` 默认值同步动态化。
+- `market.service.ts`：新增 `fetchValuation()`（蛋卷基金 `danjuanfunds.com/djapi/index_eva/detail/SH000300`）→ 返回 `valuation:{index,code,pe,pb,pePercentile,pbPercentile,roe,dividendYield,zone,tone,kind,source,asOf}`；失败记 `gap` 不编造。八宫格主体仍 8 格 + 中心温度，估值作为独立信息条返回。
+- `signals.service.ts`：新增 2 个大盘指标 `hs300_pe_pct`（PE 历史分位）、`hs300_dy`（股息率），`globalMetrics()` 从八宫格 valuation 取值，缺失为 null（不命中）。
+- 前端 `Attention.tsx`：八宫格下方新增「沪深300 估值」条（PE/分位、PB/分位、ROE、股息率、低估/合理/高估标签、来源与日期）；`App.tsx` 侧栏源数量改为动态读取 `/api/intel/sources`。
+- 实测：`POST /api/intel/fetch` 18 源全部成功、0 警告、新增 350 条（总 1369）；估值 PE 13.14（分位 57.8%）/ PB 1.36（分位 28.5%）/ ROE 10.4% / 股息率 2.81% / 合理；截图 `output/attention-valuation.png` 布局正常。
+- 状态：完成（akshare 未安装、无 Docker，改用 Node 直连公开接口达成同等效果，无需额外 Python 依赖）。
+
+### ③ RSSHub 适配预留
+- `sources.ts`：`RSSHUB_BASE` 环境变量 + `RSSHUB_ROUTES` 6 条预置路由（财联社电报 / 金十 / 36氪快讯 / 第一财经 / 财新 / 雪球热股）；未配置时 `getSources()` 不追加；配置后自动加入为 `kind:'rsshub'`，抓取时拼 `RSSHUB_BASE + route`，按内容自动识别 RSS / Atom 解析。
+- `GET /api/intel/rsshub` 返回 `{configured, base, hint, routes}`；`list_sources` MCP 工具同步展示。
+- 验证：本机无可用 RSSHub 实例（rsshub.app 超时、无 Docker），用本地桩 HTTP 服务模拟 RSS 与 Atom 两条路由实测：`configured:true`、总源 24 个、两种格式均正确解析；未配置时总源 18 个、接口返回 `configured:false`。
+- 状态：完成（配置 `RSSHUB_BASE` 即可启用，代码零改动）。
+
+### 文档与提交
+- README 新增「RSSHub 扩源（适配预留）」「MCP Server（AI 客户端接入）」章节，更新多源平台（18 源）、八宫格估值条、信号指标说明。
+- 遗留：P0 实际部署（等用户提供服务器 IP/SSH/域名/备案）。

@@ -39,6 +39,8 @@ export const METRICS = [
   { key: 'market_breadth', label: '涨跌广度', unit: '%', scope: 'global', desc: '上涨家数 /（上涨+下跌）' },
   { key: 'market_seal', label: '涨停封板率', unit: '%', scope: 'global', desc: '涨停 /（涨停+炸板）' },
   { key: 'index_pct', label: '上证涨跌幅', unit: '%', scope: 'global', desc: '上证指数当日涨跌幅' },
+  { key: 'hs300_pe_pct', label: '沪深300 PE 分位', unit: '%', scope: 'global', desc: '沪深300 市盈率历史分位（0~100，越低越便宜；来自蛋卷指数估值）' },
+  { key: 'hs300_dy', label: '沪深300 股息率', unit: '%', scope: 'global', desc: '沪深300 近 12 个月股息率' },
 ];
 
 const METRIC_MAP: Record<string, typeof METRICS[number]> = Object.fromEntries(METRICS.map(m => [m.key, m]));
@@ -129,16 +131,19 @@ export class SignalsService implements OnModuleInit {
   }
 
   private async globalMetrics(): Promise<Record<string, number | null>> {
-    const empty = { market_temp: null, market_breadth: null, market_seal: null, index_pct: null };
+    const empty = { market_temp: null, market_breadth: null, market_seal: null, index_pct: null, hs300_pe_pct: null, hs300_dy: null };
     try {
       const m = await this.market.getState();
       const t = m?.temperature;
-      if (!t) return empty;
+      const v = m?.valuation && m.valuation.kind !== 'gap' ? m.valuation : null;
+      if (!t && !v) return empty;
       return {
-        market_temp: t.value ?? null,
-        market_breadth: t.factors?.breadth ?? null,
-        market_seal: t.factors?.seal ?? null,
-        index_pct: t.factors?.index ?? null,
+        market_temp: t?.value ?? null,
+        market_breadth: t?.factors?.breadth ?? null,
+        market_seal: t?.factors?.seal ?? null,
+        index_pct: t?.factors?.index ?? null,
+        hs300_pe_pct: v?.pePercentile ?? null,
+        hs300_dy: v?.dividendYield ?? null,
       };
     } catch { return empty; }
   }

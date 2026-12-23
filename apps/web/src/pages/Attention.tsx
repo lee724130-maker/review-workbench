@@ -127,6 +127,25 @@ export default function Attention({ go }: { go?: (r: string) => void }) {
       <MarketCell c={byKey.margin || missing('margin')} />
     </div>
 
+    {m?.valuation && (
+      m.valuation.kind === 'gap' ? (
+        <div className="mkt-val gap">
+          <span className="mkt-val-title">沪深300 估值</span>
+          <span className="mkt-val-gap">数据缺口：{m.valuation.note || '估值源暂不可用'}</span>
+        </div>
+      ) : (
+        <div className="mkt-val" title={`${m.valuation.source}${m.valuation.asOf ? ' · ' + fmtTime(m.valuation.asOf) : ''}`}>
+          <span className="mkt-val-title">沪深300 估值</span>
+          <span className="mkt-val-item">PE <b>{Number(m.valuation.pe).toFixed(2)}</b><em>分位 {m.valuation.pePercentile}%</em></span>
+          <span className="mkt-val-item">PB <b>{Number(m.valuation.pb).toFixed(2)}</b><em>分位 {m.valuation.pbPercentile}%</em></span>
+          {m.valuation.roe != null && <span className="mkt-val-item">ROE <b>{m.valuation.roe}%</b></span>}
+          {m.valuation.dividendYield != null && <span className="mkt-val-item">股息率 <b>{m.valuation.dividendYield}%</b></span>}
+          <span className={`mkt-val-zone ${m.valuation.tone || 'flat'}`}>{m.valuation.zone}</span>
+          <span className="mkt-val-src">{m.valuation.source} · {fmtTime(m.valuation.asOf)}</span>
+        </div>
+      )
+    )}
+
     <div className="mkt-src-line">
       数据来源：{(m?.sources || []).join(' · ') || '腾讯行情 / 东方财富公开行情接口'}。行情为实时快照（60 秒缓存），两融为 T+1 披露；情绪温度由涨跌广度 35% + 封板率 25% + 涨跌停比 20% + 指数涨跌 20% 合成。
     </div>
@@ -134,7 +153,7 @@ export default function Attention({ go }: { go?: (r: string) => void }) {
     <div className="grid2" style={{ marginTop: 18 }}>
       <div className="panel">
         <h2>今日焦点资讯</h2>
-        <p className="cap">来自 14 个平台的最新资讯，按发布时间倒序。点击标题跳转原文。</p>
+        <p className="cap">来自各公开平台的最新资讯，按发布时间倒序。点击标题跳转原文。</p>
         {loading && news.length === 0 && <div className="muted-line">加载中…</div>}
         {!loading && news.length === 0 && <div className="muted-line">暂无资讯</div>}
         {news.map(n => (

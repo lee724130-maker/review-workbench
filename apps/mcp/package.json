@@ -1,0 +1,18 @@
+{
+  "name": "@review-workbench/mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "实时资讯工作台 MCP Server（stdio）：把资讯/热度/八宫格/晨报/信号/研报暴露给 AI 客户端",
+  "bin": {
+    "review-workbench-mcp": "server.mjs"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "smoke": "node smoke-test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^3.25.76"
+  }
+}

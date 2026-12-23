@@ -16,6 +16,7 @@ export class IntelligenceController {
     return this.svc.getFeed(Number(limit) || 60, category, source);
   }
   @Get('sources') sources() { return this.svc.getSources(); }
+  @Get('rsshub') rsshub() { return this.svc.getRsshub(); }
   @Post('source/:id/toggle') toggleSource(
     @Param('id') id: string,
     @Body() b: { enabled: boolean },

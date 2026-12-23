@@ -15,7 +15,7 @@ export default function Simple({ kind, agents = [], go }: { kind: string; agents
   }, [kind]);
 
   if (kind === 'factors') return <>
-    <div className="vhead"><div className="crumb">实时资讯工作台 / <b>因子挖掘组</b></div><h1>因子挖掘组</h1><p>主动挖掘：从热点族与身位关系里找可复用的结构因子。下方接入 14 平台资讯的关键词频次突变，作为因子的领先输入。</p></div>
+    <div className="vhead"><div className="crumb">实时资讯工作台 / <b>因子挖掘组</b></div><h1>因子挖掘组</h1><p>主动挖掘：从热点族与身位关系里找可复用的结构因子。下方接入全平台资讯的关键词频次突变，作为因子的领先输入。</p></div>
     <div className="cards"><div className="agent-card" onClick={() => go?.('timeline')}><div className="ai" style={{ background: '#2f6fd0' }}>挖</div><div className="body"><div className="title">主动挖掘 · 时序地位图</div><div className="desc">从行情待征与多层交叉中，提取可回看、可对齐的因子。</div></div><div className="go">›</div></div></div>
     <div className="panel" style={{ marginTop: 16 }}>
       <h2>资讯因子突变</h2>

@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Interval } from '@nestjs/schedule';
 import { NewsFeed, WatchItem, Alert, SourceHealth } from '../../entities';
-import { SOURCES, SourceDef, fetchSource, RawItem } from './sources';
+import { SOURCES, SourceDef, fetchSource, RawItem, getSources, rsshubStatus } from './sources';
 import { dedupBatch, buildExistingIndex, fingerprint, selfTest, DedupOutcome } from './dedup';
 import { NotifyService } from '../notify/notify.service';
 import { hitWord } from '../insights/dictionary';
@@ -26,7 +26,7 @@ export class IntelligenceService implements OnModuleInit {
   private readonly logger = new Logger('Intelligence');
   private busy = false;
   // 源启停状态（运行期，重启重置为 sources.ts 默认值）
-  private sourceEnabled: Record<string, boolean> = Object.fromEntries(SOURCES.map(s => [s.id, s.enabled]));
+  private sourceEnabled: Record<string, boolean> = Object.fromEntries(getSources().map(s => [s.id, s.enabled]));
 
   constructor(
     @InjectRepository(NewsFeed) private feed: Repository<NewsFeed>,
@@ -55,7 +55,7 @@ export class IntelligenceService implements OnModuleInit {
   }
 
   listSources() {
-    return SOURCES.map(s => ({ id: s.id, name: s.name, region: s.region, kind: s.kind, url: s.url, enabled: this.sourceEnabled[s.id] }));
+    return getSources().map(s => ({ id: s.id, name: s.name, region: s.region, kind: s.kind, url: s.url, enabled: this.sourceEnabled[s.id] ?? s.enabled }));
   }
   toggleSource(id: string, enabled: boolean) {
     if (!(id in this.sourceEnabled)) return { ok: false, error: 'unknown source' };
@@ -74,7 +74,7 @@ export class IntelligenceService implements OnModuleInit {
     const pendingAlerts: { keyword: string; title: string; source: string; url: string }[] = [];
     try {
       const watches = await this.watch.find({ where: { enabled: true } });
-      const active = SOURCES.filter(s => this.sourceEnabled[s.id]);
+      const active = getSources().filter(s => this.sourceEnabled[s.id] ?? s.enabled);
       const results = await Promise.all(active.map(async src => {
         let count = 0, error: string | null = null;
         try {
@@ -95,7 +95,7 @@ export class IntelligenceService implements OnModuleInit {
       }));
       const rows = results.flat();
 
-      // 采集体检：总量过低时告警（正常 14 源应有 300+ 条）
+      // 采集体检：总量过低时告警（正常源全量应有 300+ 条）
       const COLLECT_MIN = 200;
       if (rows.length < COLLECT_MIN) {
         const msg = `采集量偏低：仅 ${rows.length} 条（阈值 ${COLLECT_MIN}），本次结果可能不完整`;
@@ -210,6 +210,7 @@ export class IntelligenceService implements OnModuleInit {
     return qb.getMany();
   }
   async getSources() { return this.listSources(); }
+  getRsshub() { return rsshubStatus(); }
 
   async getWatchlist() { return this.watch.find({ order: { id: 'DESC' } }); }
 

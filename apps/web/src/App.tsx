@@ -86,6 +86,7 @@ function Shell() {
   const current = loc.pathname.replace('/', '') || 'intelligence';
   const [agents, setAgents] = useState<any[]>([]);
   const [days, setDays] = useState<any[]>([]);
+  const [sourceCount, setSourceCount] = useState<number>(0);
   const [selectedDate, setSelectedDate] = useState('');
   const [collapsed, setCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -101,6 +102,7 @@ function Shell() {
   const loadAgents = () => api('/agents').then(setAgents).catch(e => message.error('后端连接失败：' + e.message));
   useEffect(() => {
     loadAgents();
+    api('/intel/sources').then((list: any[]) => setSourceCount(Array.isArray(list) ? list.length : 0)).catch(() => {});
     api('/days').then((ds: any[]) => {
       setDays(ds);
       if (ds.length) { setSelectedDate(ds[0].date); setApiDate(ds[0].date); }
@@ -207,7 +209,7 @@ function Shell() {
           <div className="brand">
             <div className="logo">✳</div>
             <div className="who">实时资讯工作台</div>
-            <div className="sub">14 平台 · 实时聚合与深挖</div>
+            <div className="sub">{sourceCount || 14} 个源 · 实时聚合与深挖</div>
           </div>
           <nav className="nav">
             {NAV.map((n, i) => <div key={n.id} className={`nav-item ${current === n.id ? 'active' : ''}`} onClick={() => go(n.id)}>
