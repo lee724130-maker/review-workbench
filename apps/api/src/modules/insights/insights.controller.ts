@@ -2,6 +2,7 @@ import { Controller, Get, Query, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NewsFeed } from '../../entities';
 import { InsightsService } from './insights.service';
+import { AiCacheModule } from './ai-cache.service';
 
 @Controller('api/insights')
 export class InsightsController {
@@ -35,7 +36,7 @@ export class InsightsController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([NewsFeed])],
+  imports: [TypeOrmModule.forFeature([NewsFeed]), AiCacheModule],
   controllers: [InsightsController],
   providers: [InsightsService],
   exports: [InsightsService],

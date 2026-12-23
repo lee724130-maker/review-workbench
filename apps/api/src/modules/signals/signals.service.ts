@@ -7,6 +7,7 @@ import { Signal, NewsFeed } from '../../entities';
 import { TOPIC_DICT, matchTopic, matchRisk, isOverseas } from '../insights/dictionary';
 import { MarketModule, MarketService } from '../market/market.service';
 import { getLlmConfig, chatCompletion, sanitizeLlmNarrative } from '../insights/llm';
+import { AiCacheModule, AiCacheService } from '../insights/ai-cache.service';
 
 const SIGNAL_AI_SYSTEM_PROMPT = `你是一名严谨的中文量化研究员，正在为「自定义信号」的当日命中情况撰写点评。必须遵守：
 1. 只能使用提供的信号规则、指标值与可引用材料，不得编造任何数字、事件或来源。
@@ -98,6 +99,7 @@ export class SignalsService implements OnModuleInit {
     @InjectRepository(Signal) private signalRepo: Repository<Signal>,
     @InjectRepository(NewsFeed) private feed: Repository<NewsFeed>,
     private readonly market: MarketService,
+    private readonly aiCacheSvc: AiCacheService,
   ) {}
 
   async onModuleInit() {
@@ -356,12 +358,12 @@ export class SignalsService implements OnModuleInit {
     };
   }
 
-  /** AI 点评：对当日信号命中情况生成一段解读（10 分钟缓存，失败不缓存） */
-  private aiCache: { at: number; data: any } | null = null;
+  /** AI 点评：对当日信号命中情况生成一段解读（持久化缓存，只有 refresh=true 才重新调用模型） */
   async aiSummary(refresh = false) {
-    if (!refresh && this.aiCache && Date.now() - this.aiCache.at < 10 * 60 * 1000) {
-      return { ...this.aiCache.data, cached: true };
-    }
+    return this.aiCacheSvc.resolve('signals-ai', refresh, () => this.buildAiSummary());
+  }
+
+  private async buildAiSummary() {
     const ev = await this.evaluate();
     const enabled = ev.signals.filter(s => s.enabled);
     const refs: { ref: number; title: string; source: string; url: string; topic: string; signal: string }[] = [];
@@ -399,7 +401,6 @@ export class SignalsService implements OnModuleInit {
       const ai = sanitizeLlmNarrative(res.content, validRefs);
       if (!ai) throw new Error('LLM 正文清洗后为空');
       const data = { ...base, ai, generator: 'llm', model: res.model, latencyMs: res.latencyMs, usage: res.usage };
-      this.aiCache = { at: Date.now(), data };
       return data;
     } catch (e: any) {
       return { ...base, ai: null, generator: 'rule', model: cfg.model, fallbackReason: String(e?.message || e).slice(0, 200) };
@@ -450,7 +451,7 @@ export class SignalsController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Signal, NewsFeed]), MarketModule],
+  imports: [TypeOrmModule.forFeature([Signal, NewsFeed]), MarketModule, AiCacheModule],
   controllers: [SignalsController],
   providers: [SignalsService],
   exports: [SignalsService],

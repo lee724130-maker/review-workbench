@@ -257,7 +257,16 @@ export class ChatMessage {
   @Column({ name: 'created_at' }) createdAt: string;
 }
 
+@Entity('ai_cache')
+export class AiCache {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ unique: true, length: 120 }) cacheKey: string;
+  @Column({ type: 'longtext' }) payloadJson: string;
+  @Column({ name: 'created_at' }) createdAt: string;
+  @Column({ name: 'updated_at', nullable: true }) updatedAt: string;
+}
+
 export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
   NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun,
   NewsFeed, WatchItem, Alert, SourceHealth, NotifyChannel, NotifyLog, Signal,
-  ChatSession, ChatMessage];
+  ChatSession, ChatMessage, AiCache];

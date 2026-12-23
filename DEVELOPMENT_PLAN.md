@@ -465,6 +465,12 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 使用方式：一旦用户或开发测试触发 429，`output/llm-status.json` 会标记 `quotaExhausted: true` 并写入错误码与时间；此时在对话中提醒用户换模型/充值即可。曾短暂创建过每小时的 WorkBuddy 定时任务，按用户要求已删除，不做定时轮询。
 - 实测：429/额度错误码识别 5 组用例全 PASS，token 累计与状态文件/接口一致，重置生效；已重置为干净状态。
 
+### 补充（资讯深挖 1-7 消除重复扣 token）
+- 根因：四处 LLM 产物（晨报 `dailyBrief`、风险解读 `riskAi`、题材研判 `topicAi`、信号点评 `aiSummary`）原来只用内存缓存（TTL 10 分钟），后端进程约每 20 分钟被环境回收重启即清空；且 `Mining.tsx` 挂载时 `load()` 无条件并行调 `dailyBrief()`，导致一进资讯深挖页（哪怕停在 ① 题材热度榜）就调用一次 LLM，切到 ⑦ 又调一次、重启后又调。
+- 后端：新增 `AiCache` 实体（`ai_cache` 表：cacheKey 唯一 / payloadJson / created_at / updated_at）+ `modules/insights/ai-cache.service.ts`（`AiCacheService.resolve(key, refresh, fn)`：非 refresh 直接读库命中返回 `{...data, cached:true}`；仅 `generator==='llm'` 才持久化，规则降级版不缓存），`InsightsModule` 与 `SignalsModule` 均导入 `AiCacheModule`；`InsightsService`（dailyBrief / topicAi / riskAi）与 `SignalsService`（aiSummary）全部改为持久化缓存、无 TTL，只有点「重新生成」（`refresh=1`）才真正调用模型。
+- 前端 `Mining.tsx`：`load()` 移除 `insights.dailyBrief()`，改为进入 ⑤ 盘前简报标签首次加载一次（`briefLoaded` 保护）、⑦ 风险雷达首次进入加载一次（`!riskAi && !riskAiLoading && !riskAiError`）；①②③④⑥ 纯规则标签不触碰任何 AI 接口；「重新生成」按钮才带 `refresh=true`。
+- 实测：连续 4 次调 `risk-ai` 全 `cached=true`、后端重启后仍命中、token 不变；CDP 切 ①-⑦ 标签，①②③④⑥ 零 AI 请求，⑤⑦ 各仅首次 1 次，来回切换不再请求；`ai_cache` 表落 `risk`、`daily-brief` 两条。
+
 ## 24. 当日收尾与明日计划（2026-12-23）
 
 ### 今日完成

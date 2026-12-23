@@ -244,3 +244,5 @@ API：`POST /api/chat/stream`（SSE：`meta` / `reasoning` / `content` / `done` 
 全站 LLM 调用（晨报、AI 对话、研报研判、风险解读、信号点评）统一记录成功/失败与 token 消耗到 `output/llm-status.json`（不入库）。百炼 OpenAI 兼容接口不暴露账户余额，因此以 HTTP 429 或额度耗尽类错误码（`Throttling.AllocationQuota`、`InsufficientBalance` 等）作为额度不足的硬信号；一旦触发，`quotaExhausted` 置为 `true` 并记录错误码与时间，此时应更换模型或充值。
 
 状态查询：`GET /api/llm/status`（返回 `calls` / `totalTokens` / `quotaErrors` / `quotaExhausted` / `lastQuotaError`）。不设定时轮询任务，在触发 429 时人工检查并提醒即可。
+
+**AI 结果持久化缓存**：晨报、风险解读、题材研判、信号点评四处的生成结果落库 `ai_cache` 表（无 TTL，进程重启不丢失）。打开页面或切换资讯深挖 ①-⑦ 标签时直接展示已生成内容，不重复调用模型；只有点击各面板的「重新生成」按钮（`refresh=1`）才会真正请求模型并扣 token。

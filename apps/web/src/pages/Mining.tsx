@@ -37,6 +37,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const [topicItems, setTopicItems] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [briefRefreshing, setBriefRefreshing] = useState(false);
+  const [briefLoaded, setBriefLoaded] = useState(false);
   const [riskAi, setRiskAi] = useState<any>(null);
   const [riskAiLoading, setRiskAiLoading] = useState(false);
   const [riskAiError, setRiskAiError] = useState<string | null>(null);
@@ -49,11 +50,22 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       .finally(() => setRiskAiLoading(false));
   };
 
-  // 进入「风险雷达」标签时再加载 AI 解读，避免拖慢首屏
+  // 仅首次进入「风险雷达」标签时加载一次 AI 解读；生成后切走再切回直接展示，不重复请求模型
   useEffect(() => {
-    if (tab === 'risk' && radar && !riskAi && !riskAiLoading) loadRiskAi();
+    if (tab === 'risk' && radar && !riskAi && !riskAiLoading && !riskAiError) loadRiskAi(false);
   }, [tab, radar]);
 
+  // 仅首次进入「盘前简报」标签时加载一次；后续切标签直接展示，不重复调用
+  useEffect(() => {
+    if (tab === 'brief' && !briefLoaded) {
+      setBriefLoaded(true);
+      insights.dailyBrief(false)
+        .then((b: any) => setBrief(b))
+        .catch((e: any) => message.error('晨报加载失败：' + e.message));
+    }
+  }, [tab, briefLoaded]);
+
+  // 只有点「重新生成」才带 refresh=true，真正调用模型扣 token
   const refreshBrief = async () => {
     setBriefRefreshing(true);
     try {
@@ -85,12 +97,11 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const load = async () => {
     setLoading(true);
     try {
-      const [h, f, t, c, e, b, d, r] = await Promise.all([
+      const [h, f, t, c, e, d, r] = await Promise.all([
         insights.topicHeat(), insights.newsFactors(), insights.eventThreads(), insights.eventCluster(),
-        insights.attributionEvidence(), insights.dailyBrief(), insights.platformDiff(),
-        insights.riskRadar(),
+        insights.attributionEvidence(), insights.platformDiff(), insights.riskRadar(),
       ]);
-      setHeat(h); setFactors(f); setThreads(t); setClusters(c); setEvidence(e); setBrief(b); setDiff(d); setRadar(r);
+      setHeat(h); setFactors(f); setThreads(t); setClusters(c); setEvidence(e); setDiff(d); setRadar(r);
     } catch (err: any) { message.error('分析加载失败：' + err.message); }
     setLoading(false);
   };

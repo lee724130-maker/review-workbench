@@ -6,6 +6,7 @@ import {
   TOPIC_DICT, BUCKET_RULES, matchTopic, matchBucket, matchRisk, matchAction, isOverseas, hitWord,
 } from './dictionary';
 import { getLlmConfig, chatCompletion, sanitizeLlmNarrative } from './llm';
+import { AiCacheService } from './ai-cache.service';
 
 const BRIEF_SYSTEM_PROMPT = `你是一名严谨的中文财经晨报编辑，为 A 股盘前准备简报。必须遵守：
 1. 只能使用用户提供的「统计概览」和「可引用材料」中的信息，不得编造任何数字、事件、公司或来源。
@@ -79,6 +80,7 @@ class UnionFind {
 export class InsightsService {
   constructor(
     @InjectRepository(NewsFeed) private feed: Repository<NewsFeed>,
+    private readonly aiCacheSvc: AiCacheService,
   ) {}
 
   private async rows(limit = 1000): Promise<Row[]> {
@@ -222,19 +224,16 @@ export class InsightsService {
     return { date: date || 'latest', buckets, generatedAt: new Date().toISOString() };
   }
 
-  /** 晨报缓存：LLM 版缓存 10 分钟，规则降级版缓存 60 秒，避免每次打开都调用模型 */
-  private briefCache: { at: number; data: any } | null = null;
-
   /** 盘前简报 v3：LLM 晨报（阿里云百炼 OpenAI 兼容接口）+ 独立引用清单
    *  引用清单由检索层独立产出、与晨报并排展示，不依赖 LLM 自觉加引用；
    *  LLM 正文输出后校验 [n] 编号，剔除引用清单里不存在的编号，避免"编造出处"；
-   *  未配置凭证 / 调用失败 / 返回空正文时自动降级为规则版，主流程不受影响。 */
+   *  未配置凭证 / 调用失败 / 返回空正文时自动降级为规则版，主流程不受影响。
+   *  生成结果持久化到 ai_cache，只有 refresh=true（点「重新生成」）才重新调用模型。 */
   async dailyBrief(refresh = false) {
-    const ttl = this.briefCache?.data?.generator === 'llm' ? 10 * 60 * 1000 : 60 * 1000;
-    if (!refresh && this.briefCache && Date.now() - this.briefCache.at < ttl) {
-      return { ...this.briefCache.data, cached: true };
-    }
+    return this.aiCacheSvc.resolve('daily-brief', refresh, () => this.buildDailyBrief());
+  }
 
+  private async buildDailyBrief() {
     const list = await this.rows();
     const fresh = list.filter(n => hoursAgo(n.publishedAt) <= 24);
     const groups: Record<string, Row[]> = {};
@@ -290,7 +289,6 @@ export class InsightsService {
         ...base, narrative: ruleNarrative, generator: 'rule', llmReady: false, model: null, llm: null,
         generatedAt: new Date().toISOString(),
       };
-      this.briefCache = { at: Date.now(), data };
       return data;
     }
 
@@ -317,7 +315,6 @@ export class InsightsService {
         llm: { model: res.model, latencyMs: res.latencyMs, usage: res.usage },
         generatedAt: new Date().toISOString(),
       };
-      this.briefCache = { at: Date.now(), data };
       return data;
     } catch (e: any) {
       const data = {
@@ -325,7 +322,6 @@ export class InsightsService {
         llm: { model: cfg.model, fallbackReason: String(e?.message || e).slice(0, 200) },
         generatedAt: new Date().toISOString(),
       };
-      this.briefCache = { at: Date.now(), data };
       return data;
     }
   }
@@ -596,21 +592,15 @@ export class InsightsService {
 
   // ============ LLM 增强：题材 AI 研判 / 风险 AI 解读 ============
 
-  private aiCache = new Map<string, { at: number; data: any }>();
-
-  private async cachedAi(key: string, ttlMs: number, refresh: boolean, fn: () => Promise<any>) {
-    const hit = this.aiCache.get(key);
-    if (!refresh && hit && Date.now() - hit.at < ttlMs) return { ...hit.data, cached: true };
-    const data = await fn();
-    if (data?.generator === 'llm') this.aiCache.set(key, { at: Date.now(), data });
-    return data;
+  private async cachedAi(key: string, refresh: boolean, fn: () => Promise<any>) {
+    return this.aiCacheSvc.resolve(key, refresh, fn);
   }
 
   /** 题材 AI 研判：基于溯源研报中已核验的真实数据与引用，生成一段综合研判 */
   async topicAi(topic: string, refresh = false) {
     const def = TOPIC_DICT.find(d => d.name === topic) || TOPIC_DICT[0];
     const name = def.name;
-    return this.cachedAi(`topic:${name}`, 10 * 60 * 1000, refresh, async () => {
+    return this.cachedAi(`topic:${name}`, refresh, async () => {
       const rep = await this.report(name);
       const refs = rep.references.slice(0, 24);
       const base = { topic: name, color: def.color, refs, generatedAt: new Date().toISOString() };
@@ -643,7 +633,7 @@ export class InsightsService {
 
   /** 风险 AI 解读：基于风险雷达中的真实高风险/中风险资讯，生成一段风控解读 */
   async riskAi(refresh = false) {
-    return this.cachedAi('risk', 10 * 60 * 1000, refresh, async () => {
+    return this.cachedAi('risk', refresh, async () => {
       const radar = await this.riskRadar();
       const flat: { ref: number; title: string; source: string; url: string; level: string; signal: string }[] = [];
       let ref = 1;
