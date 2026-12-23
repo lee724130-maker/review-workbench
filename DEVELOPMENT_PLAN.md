@@ -481,6 +481,7 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 提交均已推送：`0b576a8`、`be208f7`、`16ad0d3`、`69e004d`（外加当日早些的 `f5d1b15`、`425ac2f`、`5ae071f`）。
 
 ### 明日待办清单（按优先级）
+0. **补推提交 `03d9225`**（资讯深挖 1-7 持久化缓存修复）：当日收尾时 GitHub 网络不通，提交已在本地 main，网络恢复后执行 `git -c http.proxy= -c https.proxy= push origin main`。
 1. **P0 实际部署**：等用户提供服务器 IP / SSH / 域名 / 备案后，按 `deploy/` 方案部署上线（当前所有功能本地已完成，唯一外部阻塞项）。
 2. **LLM 额度与 429**：用户或开发测试一旦触发 429，读取 `output/llm-status.json`（或 `GET /api/llm/status`）确认 `quotaExhausted`，提醒用户换模型/充值；充值或换模型后按需调用 `resetLlmStatus()` 清除告警状态。测试对话后务必清理 `chat_sessions`/`chat_messages`，避免污染用户对话列表。
 3. **本地服务拉起**：环境约每 20 分钟回收后台进程，需查看时按顺序启动 MySQL(3306) → api(`node apps/api/dist/main.js`) → web(vite 5174)；5173 被其他项目占用。
