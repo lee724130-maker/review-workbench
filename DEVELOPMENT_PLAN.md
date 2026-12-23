@@ -447,3 +447,8 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - `App.tsx`：NAV 每项新增唯一单字 `icon`（✦/情/挖/质/研/信/盘/归/因/注/险/司/链/账，避免「数」「复」重复），`.nav-item` 加 `title={n.name}` 悬停提示，logo 折叠态点击可展开，`.agent-entry` 拆出 `.agent-txt`、note 用 `<div className="note">` 包裹。
 - `styles.css`：`.sidebar.collapsed` 宽 60px 保留右边框；新增 `.brand-text`、`.nav-item .txt`、`.cnt`、`.nav-hint`、`.agent-txt` 的 `max-width/max-height + opacity` 收起规则；`.brand` 加 `flex:0 0 auto` 防 logo 被压缩裁切，折叠态 `.txt` 加 `max-height:0` 防内部 note 逐字换行撑高导航项（此坑曾导致图标间距异常拉大）。
 - 实测：折叠后侧栏 60px、图标 26–28px（active 微微 scale 1.08）、`.txt` 宽高归 0、14 项间距均匀 46px，动画中间态过渡自然；截图 `output/sidebar-expanded.png`、`output/sidebar-collapsing.png`、`output/sidebar-collapsed.png`。
+
+### 补充（对话页体验修复）
+- **参考资料折叠**：`Chat.tsx` 新增 `CitationsBlock`，原来 `onMeta` 阶段就把最多 40 条 citations 一次性平铺、深度思考时占满对话框；现改为默认只显示一行「📎 参考资料 · N 条 展开查看」，点击展开后列表限高 210px 内部滚动；正文中的 `[n]` 角标仍可直接点击跳转原文。
+- **流式生成时可自由滚动**：原自动滚动 effect 的 `if (nearBottom || streaming)` 导致流式期间每个 token 都强制 `scrollTop = scrollHeight`，用户无法向上回看；改为 `stickBottom` ref 跟踪用户是否贴底，仅在贴底时自动跟随，向上滚动（距底 > 80px）即停止拉回并显示「↓ 回到底部」悬浮按钮，点击恢复跟随；发送消息时重置贴底。
+- 实测：26 条参考资料默认折叠成一行、展开限高 210px（scrollHeight 406 内部滚动）；流式提问中向上滚动至 top=0 后，3 秒内保持 0 未被拉回、按钮出现，点击后回到底部。截图 `output/chat-cites-collapsed.png`、`output/chat-cites-expanded.png`。

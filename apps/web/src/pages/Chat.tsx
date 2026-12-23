@@ -97,6 +97,30 @@ function AutoCollapse({ onCollapse }: { onCollapse: () => void }) {
   return null;
 }
 
+/** 参考资料折叠块：默认收起，展开后限高滚动，避免大量引用占满对话区 */
+function CitationsBlock({ citations, onCite }: { citations: Citation[]; onCite: (c: Citation) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`chat-cites ${open ? 'open' : ''}`}>
+      <button className="chat-cites-head" onClick={() => setOpen(o => !o)}>
+        <span className="chat-cites-ico">📎</span>
+        <span>参考资料 · {citations.length} 条</span>
+        <span className="chat-cites-hint">{open ? '收起' : '展开查看'}</span>
+        <svg className="chat-cites-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div className="chat-cites-list">
+          {citations.map(c => (
+            <span className="chat-cite-item" key={c.ref} onClick={() => onCite(c)} title={c.title}>
+              <b>[{c.ref}]</b>{c.title}<em>{c.source || ''}</em>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ChatMessage({ m, isLast, streaming, onCite }: { m: Msg; isLast: boolean; streaming: boolean; onCite: (c: Citation) => void }) {
   if (m.role === 'user') {
     return (
@@ -141,18 +165,7 @@ function ChatMessage({ m, isLast, streaming, onCite }: { m: Msg; isLast: boolean
           </div>
         )}
         {!!m.streaming && !m.content && !m.reasoning && <div className="chat-waiting"><span className="chat-dots"><i /><i /><i /></span>正在连接模型…</div>}
-        {!!m.citations?.length && (
-          <div className="chat-cites">
-            <div className="chat-cites-title">参考资料 · {m.citations.length} 条</div>
-            <div className="chat-cites-list">
-              {m.citations.map(c => (
-                <span className="chat-cite-item" key={c.ref} onClick={() => onCite(c)} title={c.title}>
-                  <b>[{c.ref}]</b>{c.title}<em>{c.source || ''}</em>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+        {!!m.citations?.length && <CitationsBlock citations={m.citations} onCite={onCite} />}
         {m.error && <div className="chat-error">⚠ {m.error}</div>}
         {m.aborted && !m.error && <div className="chat-aborted">已停止生成</div>}
         {!m.streaming && !!m.content && (
@@ -183,6 +196,9 @@ export default function Chat() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const initialSent = useRef(false);
+  // 用户是否贴着底部：向上滚动后暂停自动跟随，流式生成时也能自由回看历史
+  const stickBottom = useRef(true);
+  const [showJump, setShowJump] = useState(false);
 
   const refreshSessions = useCallback(() => {
     chat.sessions().then((list: any) => setSessions(Array.isArray(list) ? list : [])).catch(() => {});
@@ -212,6 +228,8 @@ export default function Chat() {
     const startedAt = Date.now();
     setInput('');
     setRefs([]);
+    stickBottom.current = true;
+    setShowJump(false);
     setStreaming(true);
     setMessages(prev => ([
       ...prev,
@@ -338,13 +356,29 @@ export default function Chat() {
     }
   }, [searchParams, doSend]);
 
-  // 自动滚动到底部
+  // 仅在用户贴底时自动跟随；一旦向上滚动就停止拉回，直到用户滚回底部或点「回到底部」
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 260;
-    if (nearBottom || streaming) el.scrollTop = el.scrollHeight;
+    if (!el || !stickBottom.current) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages, streaming]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = dist < 80;
+    if (atBottom !== stickBottom.current) {
+      stickBottom.current = atBottom;
+      setShowJump(!atBottom);
+    }
+  };
+  const jumpToBottom = () => {
+    stickBottom.current = true;
+    setShowJump(false);
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   const addRef = (r: ChatRef) => {
     setRefs(prev => {
@@ -463,12 +497,15 @@ export default function Chat() {
             <span style={{ flex: 1 }} />
             <button className="btn" onClick={newChat}><IconPlus /> 新对话</button>
           </div>
-          <div className="chat-scroll" ref={scrollRef}>
-            <div className="chat-thread">
-              {messages.map((m, i) => (
-                <ChatMessage key={m.id ?? i} m={m} isLast={i === messages.length - 1} streaming={streaming && i === messages.length - 1} onCite={onCite} />
-              ))}
+          <div className="chat-scroll-wrap">
+            <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
+              <div className="chat-thread">
+                {messages.map((m, i) => (
+                  <ChatMessage key={m.id ?? i} m={m} isLast={i === messages.length - 1} streaming={streaming && i === messages.length - 1} onCite={onCite} />
+                ))}
+              </div>
             </div>
+            {showJump && <button className="chat-jump" onClick={jumpToBottom} title="回到最新消息">↓ 回到底部</button>}
           </div>
           <div className="chat-bottom">{composer}</div>
         </>
