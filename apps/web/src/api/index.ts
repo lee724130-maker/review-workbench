@@ -72,6 +72,27 @@ export const notify = {
   logs: () => api('/notify/logs'),
 };
 
+async function postJson(path: string, body?: any) {
+  const res = await fetch(`${BASE}/api${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const m = data?.message;
+    throw new Error(Array.isArray(m) ? m.join('；') : (m || `API ${path} failed: ${res.status}`));
+  }
+  return data;
+}
+
+export const signals = {
+  list: () => api('/signals'),
+  evaluate: () => api('/signals/evaluate'),
+  test: (conditions: any[]) => postJson('/signals/test', { conditions }),
+  create: (payload: { name: string; description?: string; conditions: any[] }) => postJson('/signals', payload),
+  toggle: (id: number, enabled: boolean) => postJson(`/signals/${id}/toggle`, { enabled }),
+  remove: (id: number) => postJson(`/signals/${id}/remove`),
+};
+
 export const market = {
   state: () => api('/market/state'),
   refresh: () => api('/market/state/refresh'),

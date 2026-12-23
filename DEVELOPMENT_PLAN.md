@@ -334,3 +334,19 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **未纳入**：沪深300 PE/股息率暂无稳定免密钥源，未编造，留待接 akshare 或付费源（对应第 18 节 B5）。
 - **验证**：`npm run build` 通过；实测 `/api/market/state` 返回 8 格全 real + 中心合成温度（示例：上证 3578.63 -0.68%、涨跌广度 12.9% 极弱、两市成交 1.25 万亿、封板率 62.0%、跌停 22 家、最高连板 5 板、两融 2.22 万亿、温度 39° 偏冷）；refresh 端点重新拉取并更新 `asOf`，缓存命中 2.6ms；Chrome 截图 `output/attention-8grid.png` 布局正常无溢出。
 - 状态：完成。第 18 节 A 清单剩 A2（自定义信号配置 + 规则验证）、A3（晨报接 LLM）；B 清单（P0 部署 / akshare / RSSHub / MCP）仍待外部条件。
+
+## 20. 第六批落地：自定义信号配置 + 规则版验证（第 18 节 A2）
+
+用户确认先做 A2，并提供阿里云百炼 LLM 凭证用于后续 A3。本轮完成 A2（对应 RESEARCH 第四批第 11 项的轻量版）：
+
+- **实体** `signals`（entities/index.ts 新增 `Signal` 并注册 ENTITIES）：name / description / enabled / conditionsJson（JSON 数组 `[{metric,op,value}]`）/ createdAt / updatedAt / lastHitAt；`synchronize:true` 自动建表。
+- **新模块** `modules/signals/signals.service.ts`：
+  - **指标目录（12 个）**：题材指标 8 个——`mentions_24h`、`mentions_prev_24h`、`growth_24h`、`mentions_7d`、`sources`、`overseas_ratio`、`overseas_lead`、`risk_high_24h`；大盘指标 4 个——`market_temp`、`market_breadth`、`market_seal`、`index_pct`（取自 market 八宫格）。
+  - **规则求值**：条件间为 AND；题材指标逐题材求值，大盘指标全局求值一次后与题材指标组合；只有大盘条件时命中记「全市场」。**缺失值（如海外领先无法计算、行情缺口）不当作 0，直接判不命中**；资讯只取近 30 天。
+  - **7 日滚动回测**：对同一规则在过去 7 天逐日（0=今天…6=6 天前）以 `asOf` 时点求值，每天只使用 `asOf` 之前的数据（`mentions_24h` 用 `[asOf-24h, asOf]`，`mentions_7d` 用 `[asOf-7d, asOf]`），避免未来函数；输出 `hitDays/7`、`totalHits` 与每日命中题材；含大盘条件时历史日期以当前大盘值近似并在结果里标注 `globalApproximated`。
+  - **预置示例**：首次空表自动种 3 个信号——「海外领先 + 持续发酵」（overseas_lead≥6 且 mentions_7d≥3）、「情绪冰点 + 风险升温」（market_temp≤45 且 risk_high_24h≥1）、「提及量突增」（growth_24h≥100 且 mentions_24h≥3）。
+  - **API**：`GET /api/signals`（列表+指标目录+示例）、`GET /api/signals/evaluate`（全量评估：命中题材/指标值/证据资讯/7 日回测/大盘值/汇总）、`POST /api/signals/test`（试算不落库）、`POST /api/signals`（新建，校验名称/条件数≤6/指标存在/比较符/阈值为数字，非法返回 400）、`POST /api/signals/:id/toggle`、`POST /api/signals/:id/remove`。
+- **前端** 新增 `Signals.tsx`：顶部统计条（启用信号/今日命中信号/命中题材次数/参与评估资讯/大盘指标/刷新评估）、新建信号表单（名称+说明+多条件行：指标下拉按[题材]/[大盘]分组、比较符、阈值、单位、指标说明、删除；最多 6 条）、试算预览（命中题材 chips + 指标值 + 7 日命中天数）、信号卡片（规则可读文本、命中题材与各条件指标值、证据资讯外链、近 7 日命中日期格可 hover 看当日命中题材）、可用指标说明。`App.tsx` 导航/路由/页面名接入（`#/signals`），`api/index.ts` 加 `signals.*`。
+- **验证**：`npm run build`（api+web）通过；实测预置 3 信号全部命中（9 个题材次），大盘值 温度 38° / 广度 13% / 封板 64% / 上证 -0.68%；试算「mentions_24h≥10 且 sources≥8」命中 2 个题材、7 日命中 4/7；新建/启停/删除/非法参数 400 均通过；截图 `output/signals-page.png` 布局正常无溢出。测试信号已删除，交付保留 3 个预置示例。
+- **A3 准备**：阿里云百炼 OpenAI 兼容接口凭证已写入根 `.env`（`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL=qwen4-max`，`.env` 已 gitignore 不入库），供下一步晨报接入 LLM 使用。
+- 状态：A2 完成。第 18 节 A 清单剩 A3（晨报接 LLM）；B 清单（P0 部署 / akshare / RSSHub / MCP）仍待外部条件。

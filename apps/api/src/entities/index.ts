@@ -223,6 +223,18 @@ export class NotifyLog {
   @Column({ name: 'created_at' }) createdAt: string;
 }
 
+@Entity('signals')
+export class Signal {
+  @PrimaryGeneratedColumn() id: number;
+  @Column() name: string;
+  @Column({ nullable: true, type: 'text' }) description: string;
+  @Column({ default: true }) enabled: boolean;
+  @Column({ name: 'conditions_json', type: 'text' }) conditionsJson: string; // JSON: [{metric,op,value}]
+  @Column({ name: 'created_at' }) createdAt: string;
+  @Column({ name: 'updated_at', nullable: true }) updatedAt: string;
+  @Column({ name: 'last_hit_at', nullable: true }) lastHitAt: string;
+}
+
 export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
   NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun,
-  NewsFeed, WatchItem, Alert, SourceHealth, NotifyChannel, NotifyLog];
+  NewsFeed, WatchItem, Alert, SourceHealth, NotifyChannel, NotifyLog, Signal];
