@@ -98,6 +98,7 @@ export class ChatService {
   }
 
   async removeSession(id: number) {
+    if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('无效的会话 ID');
     await this.messages.delete({ sessionId: id });
     await this.sessions.delete({ id });
     return { ok: true };

@@ -452,3 +452,8 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **参考资料折叠**：`Chat.tsx` 新增 `CitationsBlock`，原来 `onMeta` 阶段就把最多 40 条 citations 一次性平铺、深度思考时占满对话框；现改为默认只显示一行「📎 参考资料 · N 条 展开查看」，点击展开后列表限高 210px 内部滚动；正文中的 `[n]` 角标仍可直接点击跳转原文。
 - **流式生成时可自由滚动**：原自动滚动 effect 的 `if (nearBottom || streaming)` 导致流式期间每个 token 都强制 `scrollTop = scrollHeight`，用户无法向上回看；改为 `stickBottom` ref 跟踪用户是否贴底，仅在贴底时自动跟随，向上滚动（距底 > 80px）即停止拉回并显示「↓ 回到底部」悬浮按钮，点击恢复跟随；发送消息时重置贴底。
 - 实测：26 条参考资料默认折叠成一行、展开限高 210px（scrollHeight 406 内部滚动）；流式提问中向上滚动至 top=0 后，3 秒内保持 0 未被拉回、按钮出现，点击后回到底部。截图 `output/chat-cites-collapsed.png`、`output/chat-cites-expanded.png`。
+
+### 补充（删除会话二次确认）
+- 用户反馈「点删除一条却全部消失」，实测后端按 id 精确删除正常、前端传 id 也正常，但仍加固：后端 `removeSession` 增加 `Number.isInteger(id) && id > 0` 校验，异常 id 返回 400「无效的会话 ID」，杜绝误删。
+- 前端每次删除改为先弹自定义确认 Modal：`是否确认删除此对话？此操作不可恢复！` + 会话名 + 「今日不再提示」勾选框 + 「取消 / 确认删除」按钮；`askRemove` 做 `e.stopPropagation()` 并校验 id 为数字，确保点哪条删哪条；勾选「今日不再提示」后按本地日期写入 `localStorage.chat_del_notip_date`，当天再删直接执行、跨天失效。
+- 实测：弹窗文案/勾选框/按钮齐全，取消不改数据，确认只删被点那条；勾选后第二次删除直接生效不弹窗；截图 `output/chat-del-modal.png`。

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Modal, Input, Select, message } from 'antd';
+import { Modal, Input, Select, Checkbox, message } from 'antd';
 import { chat, streamChat, ChatRef } from '../api';
 
 type Citation = { ref: number; title: string; source?: string; url?: string; publishedAt?: string };
@@ -314,13 +314,38 @@ export default function Chat() {
     } catch (e: any) { message.error('加载会话失败：' + e.message); }
   };
 
-  const removeSession = async (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
+  const [delTarget, setDelTarget] = useState<{ id: number; title: string } | null>(null);
+  const [noTipToday, setNoTipToday] = useState(false);
+  const NO_TIP_KEY = 'chat_del_notip_date';
+  const todayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const doRemove = async (id: number) => {
     try {
       await chat.remove(id);
       refreshSessions();
       if (id === sessionId) newChat();
     } catch (err: any) { message.error(err.message); }
+  };
+  const askRemove = (e: React.MouseEvent, s: any) => {
+    e.stopPropagation();
+    if (!s || typeof s.id !== 'number') return;
+    // 「今日不再提示」：按本地日期记忆，跨天自动失效
+    if (localStorage.getItem(NO_TIP_KEY) === todayStr()) {
+      doRemove(s.id);
+      return;
+    }
+    setDelTarget({ id: s.id, title: s.title || '新对话' });
+    setNoTipToday(false);
+  };
+  const confirmRemove = () => {
+    if (!delTarget) return;
+    if (noTipToday) localStorage.setItem(NO_TIP_KEY, todayStr());
+    const id = delTarget.id;
+    setDelTarget(null);
+    setNoTipToday(false);
+    doRemove(id);
   };
 
   // 支持从其他页面带入预填问题与引用：#/chat?q=...&ref=market / signals / heat / risk / report:题材 / topic:题材 / news:id
@@ -464,7 +489,7 @@ export default function Chat() {
           <div key={s.id} className={`chat-sess ${s.id === sessionId ? 'active' : ''}`} onClick={() => openSession(s.id)} title={s.title}>
             <div className="chat-sess-title">{s.title}</div>
             <div className="chat-sess-prev">{s.lastPreview || '（空）'}</div>
-            <button className="chat-sess-del" onClick={(e) => removeSession(e, s.id)} title="删除对话"><IconTrash /></button>
+            <button className="chat-sess-del" onClick={(e) => askRemove(e, s)} title="删除对话"><IconTrash /></button>
           </div>
         ))}
       </div>
@@ -571,6 +596,22 @@ export default function Chat() {
       <div className="chat-picker-foot">
         <span>已引用 {refs.length} 项{refs.length ? `：${refs.map(r => r.label || r.topic || r.page).join('、')}` : ''}</span>
         <button className="btn primary" onClick={() => setPickerOpen(false)}>完成</button>
+      </div>
+    </Modal>
+
+    <Modal open={!!delTarget} onCancel={() => { setDelTarget(null); setNoTipToday(false); }}
+      footer={null} width={380} centered className="chat-del-modal" title={null}>
+      <div className="chat-del-body">
+        <div className="chat-del-head"><span className="chat-del-ico">!</span><b>删除对话</b></div>
+        <p className="chat-del-text">是否确认删除此对话？此操作不可恢复！</p>
+        {delTarget && <div className="chat-del-name">「{delTarget.title}」</div>}
+        <label className="chat-del-check">
+          <Checkbox checked={noTipToday} onChange={e => setNoTipToday(e.target.checked)} />今日不再提示
+        </label>
+        <div className="chat-del-btns">
+          <button className="btn" onClick={() => { setDelTarget(null); setNoTipToday(false); }}>取消</button>
+          <button className="btn danger" onClick={confirmRemove}>确认删除</button>
+        </div>
       </div>
     </Modal>
   </div>;
