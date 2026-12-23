@@ -350,3 +350,22 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - **验证**：`npm run build`（api+web）通过；实测预置 3 信号全部命中（9 个题材次），大盘值 温度 38° / 广度 13% / 封板 64% / 上证 -0.68%；试算「mentions_24h≥10 且 sources≥8」命中 2 个题材、7 日命中 4/7；新建/启停/删除/非法参数 400 均通过；截图 `output/signals-page.png` 布局正常无溢出。测试信号已删除，交付保留 3 个预置示例。
 - **A3 准备**：阿里云百炼 OpenAI 兼容接口凭证已写入根 `.env`（`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL=qwen4-max`，`.env` 已 gitignore 不入库），供下一步晨报接入 LLM 使用。
 - 状态：A2 完成。第 18 节 A 清单剩 A3（晨报接 LLM）；B 清单（P0 部署 / akshare / RSSHub / MCP）仍待外部条件。
+
+## 21. 第七批落地：晨报接入 LLM（第 18 节 A3，阿里云百炼 qwen4-max）
+
+用户提供阿里云百炼 OpenAI 兼容接口凭证后，完成 A3——把 `dailyBrief()` 从规则版升级为 LLM 生成晨报，规则版保留为降级：
+
+- **LLM 封装** `modules/insights/llm.ts`：
+  - `getLlmConfig()` 读环境变量 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`（根 `.env`，已 gitignore，不入库），任一缺失返回 null。
+  - `chatCompletion()` 调 OpenAI 兼容 `/chat/completions`（Bearer 鉴权、45s 超时、temperature 0.3、max_tokens 1800），只取 `choices[0].message.content`，忽略推理模型的 `reasoning_content`。
+  - `sanitizeLlmNarrative()`：去代码块/Markdown 标题/加粗/列表符号；**校验 `[n]` 引用编号，引用清单中不存在的编号直接剔除**（防编造出处）；规整空行。
+- **晨报升级** `dailyBrief(refresh)`：
+  - 引用清单仍由检索层独立产出（每分类取最新 2 条，编号 `[1..K]`），与 LLM 无关。
+  - 输入给模型 = 「统计概览」（条数/主题分布/海外信源/风险数）+「可引用材料」（`[n] 标题（来源、分类）`）；系统提示约束：只用材料、不编造、每条事实句末标 `[n]`、4 段 350~550 字（隔夜外盘 / 核心主题 / 风险 / 开盘关注并注明不构成投资建议）、不输出 Markdown 与思考过程。
+  - 失败/超时/空正文/未配置凭证 → 自动降级规则版，返回 `generator:'rule'` 与 `llm.fallbackReason`。
+  - 返回新增 `model`、`llm:{model,latencyMs,usage,fallbackReason?}`、`cached`；缓存 LLM 版 10 分钟、规则版 60 秒；`GET /api/insights/daily-brief?refresh=1` 强制重新生成。
+  - 控制器 `daily-brief` 支持 `?refresh=` 参数。
+- **前端** `Mining.tsx` 晨报页：头部 LLM 标识徽章（`LLM 生成 · qwen4-max · 耗时 · 缓存` 或 `规则版降级 · 原因`）、「重新生成」按钮（转圈提示）、正文按段落渲染（保留 4 段结构）、**`[n]` 角标可点击直达引用详情**；`api/index.ts` 的 `dailyBrief(refresh)` 支持强制刷新。
+- **踩坑**：qwen4-max 是推理模型，首次测试 `max_tokens=64` 时 token 全被 `reasoning_tokens` 占用导致 `content` 为空（`finish_reason: length`）；正式调用用 `max_tokens=1800` 并只取 `content`。
+- **验证**：实测 `generator=llm`、`model=qwen4-max`、耗时 16.2s、usage prompt 780 / completion 1432（其中 reasoning 1033）；晨报 4 段正文引用 `[1]`~`[10]` 全部命中引用清单（11 条引用中被引 10 条）；缓存命中 12ms；`sanitizeLlmNarrative` 自测正确剔除 `[99]`/`[88]` 与 Markdown 标记；截图 `output/mining-brief-llm.png` 布局正常无溢出。
+- 状态：第 18 节 A 清单（A1 八宫格 / A2 自定义信号 / A3 LLM 晨报）全部完成。B 清单（P0 部署 / akshare 行情 / RSSHub 扩源 / MCP Server）仍待用户提供服务器资料或外部条件。

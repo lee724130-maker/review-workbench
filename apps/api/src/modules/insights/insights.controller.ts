@@ -16,7 +16,7 @@ export class InsightsController {
   @Get('attribution-evidence') attributionEvidence(@Query('date') date?: string) {
     return this.svc.attributionEvidence(date);
   }
-  @Get('daily-brief') dailyBrief() { return this.svc.dailyBrief(); }
+  @Get('daily-brief') dailyBrief(@Query('refresh') refresh?: string) { return this.svc.dailyBrief(refresh === '1' || refresh === 'true'); }
   @Get('topic-evidence') topicEvidence(@Query('topic') topic: string) {
     return this.svc.topicEvidence(topic);
   }

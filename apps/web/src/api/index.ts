@@ -104,7 +104,7 @@ export const insights = {
   riskRadar: () => api('/insights/risk-radar'),
   platformDiff: () => api('/insights/platform-diff'),
   attributionEvidence: (date?: string) => api(`/insights/attribution-evidence${date ? '?date=' + encodeURIComponent(date) : ''}`),
-  dailyBrief: () => api('/insights/daily-brief'),
+  dailyBrief: (refresh = false) => api(`/insights/daily-brief${refresh ? '?refresh=1' : ''}`),
   topicEvidence: (topic: string) => api(`/insights/topic-evidence?topic=${encodeURIComponent(topic)}`),
   newsFactors: () => api('/insights/news-factors'),
   eventThreads: () => api('/insights/event-threads'),

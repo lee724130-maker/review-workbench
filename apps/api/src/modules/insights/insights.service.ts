@@ -5,6 +5,14 @@ import { NewsFeed } from '../../entities';
 import {
   TOPIC_DICT, BUCKET_RULES, matchTopic, matchBucket, matchRisk, matchAction, isOverseas, hitWord,
 } from './dictionary';
+import { getLlmConfig, chatCompletion, sanitizeLlmNarrative } from './llm';
+
+const BRIEF_SYSTEM_PROMPT = `你是一名严谨的中文财经晨报编辑，为 A 股盘前准备简报。必须遵守：
+1. 只能使用用户提供的「统计概览」和「可引用材料」中的信息，不得编造任何数字、事件、公司或来源。
+2. 每条事实性陈述句末用 [n] 标注出处，n 只能取材料中出现的编号；没有材料支撑的判断只能写成"需关注 / 待验证"类提示，且不要标引用编号。
+3. 输出纯文本中文正文，不要标题、不要 Markdown 符号（不要 # 或 **）、不要列表符号、不要输出思考过程。
+4. 正文分 4 段，段落之间空一行，总字数 350~550 字：第一段隔夜外盘与海外映射；第二段近 24 小时最密集的核心主题；第三段风险与负面信号；第四段开盘关注与操作提示（注明不构成投资建议）。
+5. 语言简洁、客观，不堆砌形容词。`;
 
 type Row = {
   id: number; title: string; url: string; source: string;
@@ -200,10 +208,19 @@ export class InsightsService {
     return { date: date || 'latest', buckets, generatedAt: new Date().toISOString() };
   }
 
-  /** 盘前简报 v2：自然语言晨报 + 独立引用清单（借鉴 market-signal-radar 的踩坑结论）
-   *  引用清单由检索层独立产出、与晨报并排展示，不依赖 LLM 自觉加引用。
-   *  默认 rule 版生成可读段落；预留 llm 版接口（有 LLM 时替换 generator 即可）。 */
-  async dailyBrief() {
+  /** 晨报缓存：LLM 版缓存 10 分钟，规则降级版缓存 60 秒，避免每次打开都调用模型 */
+  private briefCache: { at: number; data: any } | null = null;
+
+  /** 盘前简报 v3：LLM 晨报（阿里云百炼 OpenAI 兼容接口）+ 独立引用清单
+   *  引用清单由检索层独立产出、与晨报并排展示，不依赖 LLM 自觉加引用；
+   *  LLM 正文输出后校验 [n] 编号，剔除引用清单里不存在的编号，避免"编造出处"；
+   *  未配置凭证 / 调用失败 / 返回空正文时自动降级为规则版，主流程不受影响。 */
+  async dailyBrief(refresh = false) {
+    const ttl = this.briefCache?.data?.generator === 'llm' ? 10 * 60 * 1000 : 60 * 1000;
+    if (!refresh && this.briefCache && Date.now() - this.briefCache.at < ttl) {
+      return { ...this.briefCache.data, cached: true };
+    }
+
     const list = await this.rows();
     const fresh = list.filter(n => hoursAgo(n.publishedAt) <= 24);
     const groups: Record<string, Row[]> = {};
@@ -219,7 +236,7 @@ export class InsightsService {
       })),
     })).sort((a, b) => b.count - a.count);
 
-    // 引用清单：检索层独立产出，按来源去重后取每类最新条，编号供晨报引用
+    // 引用清单：检索层独立产出，按分类取最新条，编号供晨报引用
     const citations: { ref: number; title: string; source: string; url: string; category: string }[] = [];
     let ref = 1;
     for (const s of sections) {
@@ -228,7 +245,7 @@ export class InsightsService {
       }
     }
 
-    // 晨报正文：rule 版自然语言生成（无 LLM 也能读），标记出处为 [n]
+    // ---- 规则版正文（无 LLM 或 LLM 失败时的降级稿） ----
     const top = sections.slice(0, 3);
     const hotTopic = top[0]?.category || '综合';
     const parts: string[] = [];
@@ -241,21 +258,62 @@ export class InsightsService {
       parts.push(`海外信源贡献 ${overseasCount} 条（占 ${Math.round(overseasCount / fresh.length * 100)}%），需留意隔夜外盘对开盘定价的映射。`);
     }
     const risks = fresh.filter(n => matchRisk(n.title));
+    const highRisks = risks.filter(n => matchRisk(n.title)?.level === '高').length;
     if (risks.length) {
-      parts.push(`风险端出现 ${risks.length} 条负面信号，其中 ${risks.filter(n => matchRisk(n.title)?.level === '高').length} 条为高等级，建议盘前优先核查。`);
+      parts.push(`风险端出现 ${risks.length} 条负面信号，其中 ${highRisks} 条为高等级，建议盘前优先核查。`);
     }
     const lead = top[0]?.points?.[0];
     if (lead) {
       parts.push(`开盘前建议先看：${lead.text}（${lead.source}，见引用 [1]）。`);
     }
-    const narrative = parts.join('');
+    const ruleNarrative = parts.join('');
 
-    return {
-      window: '近 24 小时', total: fresh.length, sections, narrative, citations,
-      generator: 'rule', // 预留：接入 LLM 时改为 'llm'
-      llmReady: false,
-      generatedAt: new Date().toISOString(),
-    };
+    const base = { window: '近 24 小时', total: fresh.length, sections, citations };
+    const cfg = getLlmConfig();
+
+    if (!cfg) {
+      const data = {
+        ...base, narrative: ruleNarrative, generator: 'rule', llmReady: false, model: null, llm: null,
+        generatedAt: new Date().toISOString(),
+      };
+      this.briefCache = { at: Date.now(), data };
+      return data;
+    }
+
+    // ---- LLM 版正文 ----
+    try {
+      const material = citations
+        .map(c => `[${c.ref}] ${c.title}（来源：${c.source}，分类：${c.category}）`)
+        .join('\n');
+      const overview = `近 24 小时共 ${fresh.length} 条资讯，覆盖 ${Object.keys(groups).length} 类主题；分类分布：${sections.slice(0, 6).map(s => `${s.category} ${s.count} 条`).join('、')}；海外信源 ${overseasCount} 条；风险信号 ${risks.length} 条（其中高风险 ${highRisks} 条）。`;
+      const res = await chatCompletion(cfg, [
+        { role: 'system', content: BRIEF_SYSTEM_PROMPT },
+        {
+          role: 'user',
+          content: `【统计概览】\n${overview}\n\n【可引用材料】（编号即出处，正文只能引用以下编号）\n${material}\n\n请按系统要求写出晨报正文。`,
+        },
+      ], { temperature: 0.3, maxTokens: 1800, timeoutMs: 45000 });
+
+      const validRefs = new Set(citations.map(c => c.ref));
+      const narrative = sanitizeLlmNarrative(res.content, validRefs);
+      if (!narrative) throw new Error('LLM 正文清洗后为空');
+
+      const data = {
+        ...base, narrative, generator: 'llm', llmReady: true, model: res.model,
+        llm: { model: res.model, latencyMs: res.latencyMs, usage: res.usage },
+        generatedAt: new Date().toISOString(),
+      };
+      this.briefCache = { at: Date.now(), data };
+      return data;
+    } catch (e: any) {
+      const data = {
+        ...base, narrative: ruleNarrative, generator: 'rule', llmReady: true, model: cfg.model,
+        llm: { model: cfg.model, fallbackReason: String(e?.message || e).slice(0, 200) },
+        generatedAt: new Date().toISOString(),
+      };
+      this.briefCache = { at: Date.now(), data };
+      return data;
+    }
   }
 
   /** 题材溯源：给定题材名返回全部命中资讯 */

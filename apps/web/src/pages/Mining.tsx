@@ -35,6 +35,35 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const [detail, setDetail] = useState<any>(null);
   const [topicItems, setTopicItems] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [briefRefreshing, setBriefRefreshing] = useState(false);
+
+  const refreshBrief = async () => {
+    setBriefRefreshing(true);
+    try {
+      const b = await insights.dailyBrief(true);
+      setBrief(b);
+      if (b.generator === 'llm') message.success(`晨报已由 ${b.model} 重新生成`);
+      else message.warning('LLM 不可用，已降级为规则版晨报');
+    } catch (e: any) { message.error('晨报生成失败：' + e.message); }
+    finally { setBriefRefreshing(false); }
+  };
+
+  const renderNarrative = (text: string) => {
+    const citeMap: Record<number, any> = {};
+    for (const c of (brief?.citations || [])) citeMap[c.ref] = c;
+    const paras = String(text || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    return paras.map((para, pi) => (
+      <p key={pi}>{para.split(/(\[\d+\])/g).filter(Boolean).map((seg, si) => {
+        const m = seg.match(/^\[(\d+)\]$/);
+        if (m) {
+          const c = citeMap[Number(m[1])];
+          return <sup key={si} className="ref-sup" title={c ? `${c.title}（${c.source}）` : ''}
+            onClick={(e) => { e.stopPropagation(); if (c) setDetail({ title: c.title, source: c.source, url: c.url }); }}>{seg}</sup>;
+        }
+        return <span key={si}>{seg}</span>;
+      })}</p>
+    ));
+  };
 
   const load = async () => {
     setLoading(true);
@@ -210,10 +239,20 @@ export default function Mining({ go }: { go: (id: string) => void }) {
 
     {!loading && tab === 'brief' && brief && <div className="brief-grid">
       <div className="panel">
-        <h2>盘前晨报 · {brief.window}</h2>
-        <p className="cap">从 {brief.total} 条最新资讯自动生成的可读晨报（{brief.generator === 'llm' ? 'LLM 生成' : '规则生成'}）。引用编号 [n] 对应右侧引用清单，出处由检索层独立产出、不依赖生成模型自觉标注。</p>
+        <div className="brief-head">
+          <h2>盘前晨报 · {brief.window}</h2>
+          <span className={`brief-gen ${brief.generator === 'llm' ? 'llm' : 'rule'}`}>
+            {brief.generator === 'llm'
+              ? `LLM 生成 · ${brief.model}${brief.llm?.latencyMs ? ` · ${(brief.llm.latencyMs / 1000).toFixed(1)}s` : ''}${brief.cached ? ' · 缓存' : ''}`
+              : brief.llmReady
+                ? `规则版降级${brief.llm?.fallbackReason ? ' · ' + brief.llm.fallbackReason.slice(0, 36) : ''}`
+                : '规则版 · 未配置 LLM'}
+          </span>
+          <button className="btn" onClick={refreshBrief} disabled={briefRefreshing}>{briefRefreshing ? '生成中…' : '重新生成'}</button>
+        </div>
+        <p className="cap">从 {brief.total} 条最新资讯生成的可读晨报。引用编号 [n] 可点击，对应右侧引用清单；出处由检索层独立产出，LLM 正文中不存在的编号会被自动剔除，避免编造出处。</p>
         <div className="narrative">
-          {(brief.narrative || '').split(/(?<=[。！？])/).filter(Boolean).map((sent: string, i: number) => <p key={i}>{sent}</p>)}
+          {renderNarrative(brief.narrative)}
         </div>
         <h3 style={{ fontSize: 12, margin: '16px 0 6px' }}>分类速览</h3>
         {brief.sections.map((s: any) => <div className="brief-section" key={s.category}>

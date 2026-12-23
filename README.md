@@ -173,3 +173,12 @@ API：`GET /api/market/state`（缓存）、`GET /api/market/state/refresh`（�
 - 首次启动空表自动预置 3 个示例信号（海外领先+持续发酵 / 情绪冰点+风险升温 / 提及量突增）。
 
 API：`GET /api/signals`、`GET /api/signals/evaluate`、`POST /api/signals/test`、`POST /api/signals`、`POST /api/signals/:id/toggle`、`POST /api/signals/:id/remove`。
+
+## 晨报接入 LLM（阿里云百炼）
+
+`GET /api/insights/daily-brief` 默认调用阿里云百炼 OpenAI 兼容接口（模型 `qwen4-max`）生成盘前晨报，未配置或调用失败时自动降级为规则版。
+
+- 环境变量（根 `.env`，已 gitignore，不入库）：`LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1`、`LLM_API_KEY`、`LLM_MODEL=qwen4-max`。
+- 引用清单仍由检索层独立产出；模型正文中的 `[n]` 会校验，引用清单里不存在的编号会被剔除，避免编造出处。
+- 返回字段：`generator`（`llm` / `rule`）、`model`、`llm:{model,latencyMs,usage,fallbackReason?}`、`cached`；LLM 版缓存 10 分钟，`?refresh=1` 强制重新生成。
+- 页面：资讯深挖 → ⑤ 盘前简报，头部显示 LLM 标识与耗时，`[n]` 角标可点击查看引用原文，支持「重新生成」。
