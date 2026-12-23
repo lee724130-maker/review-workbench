@@ -50,6 +50,108 @@ export async function chatCompletion(
   }
 }
 
+export type StreamResult = {
+  content: string;
+  reasoning: string;
+  model: string;
+  latencyMs: number;
+  usage?: any;
+  aborted?: boolean;
+};
+
+/**
+ * 流式调用（SSE）：边收边通过 onDelta 回调推送 reasoning / content 增量。
+ * qwen4-max 为推理模型，delta 里可能同时有 reasoning_content 与 content；两者都转发，由前端决定是否展示思考过程。
+ */
+export async function streamChatCompletion(
+  cfg: LlmConfig,
+  messages: ChatMessage[],
+  opts: {
+    temperature?: number;
+    maxTokens?: number;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    onDelta?: (chunk: { type: 'reasoning' | 'content'; delta: string }) => void;
+  } = {},
+): Promise<StreamResult> {
+  const ctl = new AbortController();
+  const timeoutMs = opts.timeoutMs ?? 120000;
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  const onOuterAbort = () => ctl.abort();
+  if (opts.signal) {
+    if (opts.signal.aborted) ctl.abort();
+    else opts.signal.addEventListener('abort', onOuterAbort, { once: true });
+  }
+  const started = Date.now();
+  let content = '';
+  let reasoning = '';
+  let model = cfg.model;
+  let usage: any = undefined;
+  try {
+    const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+      method: 'POST',
+      signal: ctl.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`,
+        'Accept': 'text/event-stream',
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages,
+        temperature: opts.temperature ?? 0.4,
+        max_tokens: opts.maxTokens ?? 2400,
+        stream: true,
+        stream_options: { include_usage: true },
+      }),
+    });
+    if (!res.ok || !res.body) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`LLM HTTP ${res.status}: ${text.slice(0, 200)}`);
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buf = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx: number;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        let json: any;
+        try { json = JSON.parse(payload); } catch { continue; }
+        if (json.model) model = json.model;
+        if (json.usage) usage = json.usage;
+        const delta = json.choices?.[0]?.delta || {};
+        const rc = typeof delta.reasoning_content === 'string' ? delta.reasoning_content : '';
+        const cc = typeof delta.content === 'string' ? delta.content : '';
+        if (rc) { reasoning += rc; opts.onDelta?.({ type: 'reasoning', delta: rc }); }
+        if (cc) { content += cc; opts.onDelta?.({ type: 'content', delta: cc }); }
+      }
+    }
+    return { content, reasoning, model, latencyMs: Date.now() - started, usage };
+  } catch (e: any) {
+    if (ctl.signal.aborted && opts.signal?.aborted) {
+      return { content, reasoning, model, latencyMs: Date.now() - started, usage, aborted: true };
+    }
+    if (ctl.signal.aborted) throw new Error(`LLM 流式调用超时（${timeoutMs}ms）`);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onOuterAbort);
+  }
+}
+
+/** 仅剔除引用清单外的 [n]（保留 Markdown 与正文结构，用于对话场景） */
+export function stripInvalidRefs(raw: string, validRefs: Set<number>): string {
+  return String(raw || '').replace(/\[(\d+)\]/g, (m, n) => (validRefs.has(Number(n)) ? m : ''));
+}
+
 /**
  * 清洗 LLM 输出：
  *  - 去掉代码块、Markdown 标题/加粗/列表符号

@@ -110,6 +110,7 @@ export default function Attention({ go }: { go?: (r: string) => void }) {
       <button className="btn" disabled={refreshing} onClick={() => { setRefreshing(true); load(true); }}>
         {refreshing ? '刷新中…' : '刷新行情'}
       </button>
+      <button className="btn" onClick={() => go?.('chat?ref=market&q=' + encodeURIComponent('请解读今日 A 股市场状态与沪深300估值：给我三段式要点（情绪与资金面、估值含义、明日需关注什么）。'))}>问 AI 解读 →</button>
       <button className="btn" onClick={() => go?.('mining?tab=heat')}>资讯深挖 →</button>
     </div>
 

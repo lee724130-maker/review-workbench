@@ -235,6 +235,29 @@ export class Signal {
   @Column({ name: 'last_hit_at', nullable: true }) lastHitAt: string;
 }
 
+@Entity('chat_sessions')
+export class ChatSession {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ length: 120, default: '新对话' }) title: string;
+  @Column({ name: 'created_at' }) createdAt: string;
+  @Column({ name: 'updated_at', nullable: true }) updatedAt: string;
+}
+
+@Entity('chat_messages')
+export class ChatMessage {
+  @PrimaryGeneratedColumn() id: number;
+  @Column({ name: 'session_id' }) sessionId: number;
+  @Column({ length: 16 }) role: string; // user | assistant
+  @Column({ type: 'longtext' }) content: string;
+  @Column({ type: 'longtext', nullable: true }) reasoning: string | null;
+  @Column({ name: 'refs_json', type: 'text', nullable: true }) refsJson: string | null; // 用户消息引用的资料
+  @Column({ name: 'citations_json', type: 'text', nullable: true }) citationsJson: string | null; // 助手回答用到的引用清单
+  @Column({ length: 64, nullable: true }) model: string | null;
+  @Column({ name: 'latency_ms', nullable: true }) latencyMs: number | null;
+  @Column({ name: 'created_at' }) createdAt: string;
+}
+
 export const ENTITIES = [Agent, TradeDay, Stock, Attribution, Topic, TopicTimeline,
   NewsItem, OverseasIndex, Sector, RiskItem, FactorRecord, LedgerRun,
-  NewsFeed, WatchItem, Alert, SourceHealth, NotifyChannel, NotifyLog, Signal];
+  NewsFeed, WatchItem, Alert, SourceHealth, NotifyChannel, NotifyLog, Signal,
+  ChatSession, ChatMessage];

@@ -1,11 +1,19 @@
 import {
-  Controller, Get, Post, Body, Param, Injectable, Module, OnModuleInit, BadRequestException,
+  Controller, Get, Post, Body, Param, Query, Injectable, Module, OnModuleInit, BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Signal, NewsFeed } from '../../entities';
 import { TOPIC_DICT, matchTopic, matchRisk, isOverseas } from '../insights/dictionary';
 import { MarketModule, MarketService } from '../market/market.service';
+import { getLlmConfig, chatCompletion, sanitizeLlmNarrative } from '../insights/llm';
+
+const SIGNAL_AI_SYSTEM_PROMPT = `你是一名严谨的中文量化研究员，正在为「自定义信号」的当日命中情况撰写点评。必须遵守：
+1. 只能使用提供的信号规则、指标值与可引用材料，不得编造任何数字、事件或来源。
+2. 引用新闻时用 [n] 标注出处，n 只能取材料中出现的编号；推断性判断不要标编号，并写明"推断"或"待验证"。
+3. 输出纯文本中文正文，不要标题、不要 Markdown 符号（不要 # 或 **）、不要列表符号、不要输出思考过程。
+4. 正文分 3 段，段落之间空一行，总字数 150~260 字：第一段概述今日信号命中情况（哪些信号命中哪些题材）；第二段归纳共同指向的主线与共振逻辑（区分事实与推断）；第三段给出需验证的风险点与跟踪建议，结尾注明"不构成投资建议"。
+5. 语言简洁、客观。`;
 
 /**
  * 自定义信号 + 规则版验证（借鉴同花顺问财「当某题材 24h 提及量 > N 且海外领先 > 6h」的思路）
@@ -348,6 +356,56 @@ export class SignalsService implements OnModuleInit {
     };
   }
 
+  /** AI 点评：对当日信号命中情况生成一段解读（10 分钟缓存，失败不缓存） */
+  private aiCache: { at: number; data: any } | null = null;
+  async aiSummary(refresh = false) {
+    if (!refresh && this.aiCache && Date.now() - this.aiCache.at < 10 * 60 * 1000) {
+      return { ...this.aiCache.data, cached: true };
+    }
+    const ev = await this.evaluate();
+    const enabled = ev.signals.filter(s => s.enabled);
+    const refs: { ref: number; title: string; source: string; url: string; topic: string; signal: string }[] = [];
+    const seen = new Set<string>();
+    for (const s of enabled) {
+      for (const h of s.hits || []) {
+        for (const n of h.topNews || []) {
+          const key = n.url || n.title;
+          if (seen.has(key) || refs.length >= 20) continue;
+          seen.add(key);
+          refs.push({ ref: refs.length + 1, title: n.title, source: n.source, url: n.url, topic: h.topic, signal: s.name });
+        }
+      }
+    }
+    const base = { refs, summary: ev.summary, globals: ev.globals, generatedAt: new Date().toISOString() };
+    if (!enabled.some(s => (s.hits || []).length > 0)) {
+      return { ...base, ai: null, generator: 'rule', fallbackReason: '当前没有信号命中，无法生成点评' };
+    }
+    const cfg = getLlmConfig();
+    if (!cfg) return { ...base, ai: null, generator: 'rule', fallbackReason: '未配置 LLM 凭证' };
+    const validRefs = new Set(refs.map(r => r.ref));
+    const facts = enabled.map(s => {
+      const hitsTxt = (s.hits || []).length
+        ? (s.hits || []).map(h => `${h.topic}（${Object.entries(h.values || {}).map(([k, v]) => `${k}=${v}`).join('，')}）`).join('；')
+        : '无命中';
+      return `- ${s.name}｜规则：${s.text}｜今日命中：${hitsTxt}｜近 7 日命中 ${s.backtest?.hitDays ?? '—'}/7 天`;
+    }).join('\n');
+    const globalsTxt = Object.entries(ev.globals || {}).map(([k, v]) => `${k}=${v ?? '缺口'}`).join('，');
+    const material = refs.map(r => `[${r.ref}] ${r.title}（来源：${r.source}，命中题材：${r.topic}）`).join('\n');
+    try {
+      const res = await chatCompletion(cfg, [
+        { role: 'system', content: SIGNAL_AI_SYSTEM_PROMPT },
+        { role: 'user', content: `【大盘指标】${globalsTxt}\n\n【信号命中】\n${facts}\n\n【可引用材料】（编号即出处，正文只能引用以下编号）\n${material}\n\n请写出今日信号点评。` },
+      ], { temperature: 0.3, maxTokens: 1400, timeoutMs: 45000 });
+      const ai = sanitizeLlmNarrative(res.content, validRefs);
+      if (!ai) throw new Error('LLM 正文清洗后为空');
+      const data = { ...base, ai, generator: 'llm', model: res.model, latencyMs: res.latencyMs, usage: res.usage };
+      this.aiCache = { at: Date.now(), data };
+      return data;
+    } catch (e: any) {
+      return { ...base, ai: null, generator: 'rule', model: cfg.model, fallbackReason: String(e?.message || e).slice(0, 200) };
+    }
+  }
+
   /** 试算：不落库，直接看当前命中与 7 日回测（用于配置时预览） */
   async test(body: any) {
     const conditions = this.normalizeConditions(body?.conditions);
@@ -372,6 +430,11 @@ export class SignalsController {
 
   @Get('evaluate')
   evaluate() { return this.svc.evaluate(); }
+
+  @Get('ai-summary')
+  aiSummary(@Query('refresh') refresh?: string) {
+    return this.svc.aiSummary(refresh === '1' || refresh === 'true');
+  }
 
   @Post('test')
   test(@Body() body: any) { return this.svc.test(body); }

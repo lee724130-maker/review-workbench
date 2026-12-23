@@ -10,6 +10,7 @@ import { InsightsModule } from './modules/insights/insights.controller';
 import { NotifyModule } from './modules/notify/notify.controller';
 import { MarketModule } from './modules/market/market.service';
 import { SignalsModule } from './modules/signals/signals.service';
+import { ChatModule } from './modules/chat/chat.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -75,6 +76,7 @@ export class RunController {
     NotifyModule,
     MarketModule,
     SignalsModule,
+    ChatModule,
   ],
   controllers: [RunController],
   providers: [],

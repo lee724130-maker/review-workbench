@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { insights } from '../api';
 import { message, Select, Spin, Empty, Modal, Tag } from 'antd';
+import AiPanel from '../components/AiPanel';
 
 type Claim = { value: string | number; label: string; verified: boolean; refs: number[] };
 type Ref = { ref: number; title: string; source: string; url: string; publishedAt: string; dataKind: string };
@@ -57,6 +58,18 @@ export default function Report({ go }: { go?: (id: string) => void }) {
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<Ref | null>(null);
+  const [ai, setAi] = useState<any>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const loadAi = (t: string, refresh = false) => {
+    if (!t) return;
+    setAiLoading(true); setAiError(null);
+    insights.topicAi(t, refresh)
+      .then((r: any) => { if (r?.topic === t) setAi(r); })
+      .catch((e: any) => setAiError('AI 研判生成失败：' + e.message))
+      .finally(() => setAiLoading(false));
+  };
 
   useEffect(() => {
     insights.topicHeat().then((h: any) => {
@@ -69,9 +82,12 @@ export default function Report({ go }: { go?: (id: string) => void }) {
   useEffect(() => {
     if (!topic) return;
     setLoading(true);
+    setAi(null);
     insights.report(topic).then((r: any) => setReport(r))
       .catch((e: any) => message.error('研报生成失败：' + e.message))
       .finally(() => setLoading(false));
+    // AI 研判独立异步加载，不阻塞研报主体渲染
+    loadAi(topic);
   }, [topic]);
 
   const openRef = (r: Ref) => setDetail(r);
@@ -89,6 +105,8 @@ export default function Report({ go }: { go?: (id: string) => void }) {
       const m = p.match(/^\[(\d+)\]$/);
       return m ? sup(Number(m[1])) : p;
     }).join('');
+    const aiHtml = ai?.ai
+      ? `<h2>AI 综合研判</h2><div class="verdict" style="border-left-color:#7b61c9">${String(ai.ai).split(/\n{2,}/).map((p: string) => `<p style="margin:0 0 8px">${p.replace(/\[(\d+)\]/g, (m: string, n: string) => { const r = refMap.get(Number(n)); return r ? `<sup class="s">[${n}]</sup>` : m; })}</p>`).join('')}</div>` : '';
     const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>数字溯源研报 · ${r.topic}</title>
 <style>
 *{box-sizing:border-box}body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:900px;margin:40px auto;padding:0 28px;color:#1a1d24;line-height:1.7}
@@ -106,6 +124,7 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;p
 <h1>${r.topic} · 数字溯源研报</h1>
 <div class="meta">生成时间 ${fmt(r.generatedAt)} · 窗口 ${r.window} · 共 ${r.references.length} 条可溯源引用 · ${r.unverified ? '⚠ 无证据支撑，结论 unverified' : '所有数字均可点击溯源'}</div>
 <h2>核心结论</h2><div class="verdict">${verdictHtml}</div>
+${aiHtml}
 <h2>关键数字</h2><div class="cards">${Object.values(r.summary).map(claimCard).join('')}</div>
 <h2>四因子</h2><div class="cards">${Object.values(r.factors).map(claimCard).join('')}</div>
 <h2>事件时间线</h2><table><thead><tr><th>日期</th><th>条数</th><th>代表事件</th><th>引用</th></tr></thead><tbody>
@@ -152,6 +171,18 @@ ${r.references.map(x => `<div class="ref"><b>[${x.ref}]</b> ${x.title}<span clas
           {Object.entries(report.summary).map(([k, c]) => <ClaimCard key={k} claim={c} refs={report.references} onRef={openRef} />)}
         </div>
       </div>
+
+      <AiPanel
+        title={`AI 综合研判 · ${report.topic}`}
+        subtitle="基于上方已核验的真实数据与引用，由大模型补充驱动逻辑、持续性与风险提示；引用编号经校验，不会引用清单外来源。"
+        data={ai}
+        loading={aiLoading}
+        error={aiError}
+        onRefresh={() => loadAi(topic, true)}
+        onAsk={go ? () => go(`chat?ref=report:${encodeURIComponent(report.topic)}`) : undefined}
+        askLabel="就这份研报追问 AI →"
+        emptyText="AI 研判暂不可用"
+      />
 
       <div className="panel">
         <h2>四因子状态</h2>

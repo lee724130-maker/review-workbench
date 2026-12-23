@@ -26,6 +26,12 @@ export class InsightsController {
   @Get('event-cluster') eventCluster() { return this.svc.eventCluster(); }
   @Get('lead-lag') leadLag() { return this.svc.leadLag(); }
   @Get('report') report(@Query('topic') topic: string) { return this.svc.report(topic || ''); }
+  @Get('topic-ai') topicAi(@Query('topic') topic: string, @Query('refresh') refresh?: string) {
+    return this.svc.topicAi(topic || '', refresh === '1' || refresh === 'true');
+  }
+  @Get('risk-ai') riskAi(@Query('refresh') refresh?: string) {
+    return this.svc.riskAi(refresh === '1' || refresh === 'true');
+  }
 }
 
 @Module({

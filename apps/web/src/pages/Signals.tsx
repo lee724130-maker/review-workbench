@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Input, Select, InputNumber, Switch, message } from 'antd';
 import { signals as sigApi } from '../api';
+import AiPanel from '../components/AiPanel';
 
 type Cond = { metric: string; op: string; value: number };
 
@@ -19,8 +21,24 @@ function fmtPct(v: number | null | undefined) {
 }
 
 export default function Signals() {
+  const nav = useNavigate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [ai, setAi] = useState<any>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const loadAi = async (refresh = false) => {
+    setAiLoading(true); setAiError(null);
+    try {
+      const r = await sigApi.aiSummary(refresh);
+      setAi(r);
+    } catch (e: any) {
+      setAiError('AI 点评生成失败：' + e.message);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   // 新建信号表单
   const [name, setName] = useState('');
@@ -34,6 +52,7 @@ export default function Signals() {
     try {
       const d = await sigApi.evaluate();
       setData(d);
+      loadAi(); // AI 点评异步加载，不阻塞信号评估渲染
     } catch (e: any) {
       message.error('加载信号评估失败：' + e.message);
     } finally {
@@ -135,6 +154,19 @@ export default function Signals() {
       </div>
       <button className="btn" onClick={load} disabled={loading}>{loading ? '评估中…' : '刷新评估'}</button>
     </div>
+
+    {/* AI 点评 */}
+    <AiPanel
+      title="AI 信号点评"
+      subtitle="由大模型基于上方信号规则、命中题材与指标值生成：归纳今日信号共振主线，并给出需验证的风险点；引用编号经校验。"
+      data={ai}
+      loading={aiLoading}
+      error={aiError}
+      onRefresh={() => loadAi(true)}
+      onAsk={() => nav('/chat?ref=signals')}
+      askLabel="就信号追问 AI →"
+      emptyText="AI 点评暂不可用"
+    />
 
     {/* 新建信号 */}
     <div className="panel">

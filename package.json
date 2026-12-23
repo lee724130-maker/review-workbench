@@ -2,11 +2,19 @@
   "name": "review-workbench",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["apps/api", "apps/web", "apps/mcp"],
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "apps/mcp"
+  ],
   "scripts": {
     "dev": "npm run dev -w apps/api & npm run dev -w apps/web",
     "start:api": "npm run start:dev -w apps/api",
     "start:web": "npm run dev -w apps/web",
     "build": "npm run build -w apps/api && npm run build -w apps/web"
+  },
+  "dependencies": {
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   }
 }

@@ -404,3 +404,37 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 ### 文档与提交
 - README 新增「RSSHub 扩源（适配预留）」「MCP Server（AI 客户端接入）」章节，更新多源平台（18 源）、八宫格估值条、信号指标说明。
 - 遗留：P0 实际部署（等用户提供服务器 IP/SSH/域名/备案）。
+
+## 23. 第九批落地：AI 对话页 + LLM 覆盖更多页面（研报研判 / 风险解读 / 信号点评）
+
+用户要求「让 LLM 覆盖更多的地方」并设计一个类似 DeepSeek 的对话页面，能够引用工作台里的资讯/页面与模型沟通、按指定格式整理输出。已完成：
+
+### ① LLM 流式与清洗能力（`modules/insights/llm.ts`）
+- 新增 `streamChatCompletion()`：OpenAI 兼容 `stream:true` + `stream_options.include_usage`，SSE 解析 `delta.reasoning_content` 与 `delta.content`，通过 `onDelta` 回调分别转发；支持外部 `AbortSignal`（前端停止生成/断开连接即中止上游），120s 超时，返回 `{content, reasoning, model, latencyMs, usage, aborted}`。
+- 新增 `stripInvalidRefs()`：仅剔除引用清单外的 `[n]`，保留 Markdown 结构（用于对话）；既有 `sanitizeLlmNarrative()` 继续用于纯文本叙述场景。
+
+### ② AI 对话后端（`modules/chat/chat.service.ts`）
+- 新实体 `ChatSession`（chat_sessions）、`ChatMessage`（chat_messages：role/content/reasoning/refsJson/citationsJson/model/latencyMs）并注册 ENTITIES，自动建表。
+- **引用资料解析** `resolveRefs()`：支持 `news`（按 id）、`topic`（近 30 天命中与来源）、`market`（八宫格+温度+估值）、`brief`（晨报）、`heat`（热度榜）、`risk`（风险雷达）、`signals`（信号命中）、`report`（溯源研报）、`page`（attention/intelligence/mining/signals 页面快照）；每类解析为「事实块」+「资讯条目」，统一去重编号 `[1..N]`（上限 40），作为引用清单注入提示词；单条解析失败只记录失败原因不影响其它。
+- **流式接口** `POST /api/chat/stream`（SSE）：校验输入 → 自动建/续会话 → 落库用户消息 → 组装 system（只依据参考资料、用 [n] 引用、支持 Markdown 与用户指定格式、分析"对我有什么用"的固定框架）+ 近 16 条历史（旧用户消息带引用标签前缀）+ 本次带参考资料的问题 → 推 `meta`（sessionId/citations/refLabels/model）→ 流式推 `reasoning`/`content` → 结束后校验引用、落库助手消息（含 reasoning 与 citations）并推 `done`；客户端断开时保存已生成的部分。
+- 会话管理：`GET /api/chat/sessions`、`GET /api/chat/sessions/:id`、`POST /api/chat/sessions/:id/rename`、`/remove`；`GET /api/chat/ref-options`（题材/最新 40 条资讯/页面清单）。
+- 实测：引用「市场八宫格+1 条资讯」提问，SSE 370 个事件，reasoning 254 字、content 1485 字，模型输出 Markdown 三段并正确引用 [1]；会话与消息落库可回看。
+
+### ③ LLM 覆盖更多页面（后端 + 前端面板）
+- `InsightsService.topicAi(topic, refresh)` + `GET /api/insights/topic-ai`：基于 `report(topic)` 的已核验指标/四因子/风险与引用清单（前 24 条），3 段 180~300 字研判，`sanitizeLlmNarrative` 校验引用；10 分钟缓存（仅缓存成功结果）。
+- `InsightsService.riskAi(refresh)` + `GET /api/insights/risk-ai`：基于风险雷达高/中/低真实资讯（最多 14 条引用），3 段 160~280 字风险解读。
+- `SignalsService.aiSummary(refresh)` + `GET /api/signals/ai-summary`：基于启用信号的规则、命中题材指标值、7 日回测与命中证据（最多 20 条引用），3 段 150~260 字点评。
+- 前端新增通用 `components/AiPanel.tsx`：星标 + 标题/副标题 + AI 徽章（模型/耗时/缓存或降级原因）+ 重新生成 + 追问按钮 + 段落渲染与可点击 `[n]` 引用弹窗 + 生成中 loading/失败降级提示。
+  - 溯源研报页：核心结论下方「AI 综合研判」，异步加载不阻塞研报；导出 HTML 时把 AI 研判一并写入。
+  - 资讯深挖 → ⑦ 风险雷达：进入标签时懒加载「AI 风险解读」，与风险雷达两栏并列。
+  - 自定义信号页：统计条下方「AI 信号点评」，随评估异步刷新。
+- 实测：topic-ai 13.8s/22 条引用、risk-ai 7.9s/14 条引用、signals-ai 10.9s/17 条引用，均 `generator=llm`，正文引用全部在清单内。
+
+### ④ AI 对话页前端（`pages/Chat.tsx`，`#/chat`）
+- 布局：左侧历史会话栏（新建对话/历史列表/删除/空状态）+ 右侧主区；空状态为居中问候 + 大输入框（圆角 18px、聚焦光晕）+ 4 个建议问题（自动带上对应引用资料）+ 底部说明；对话态为顶栏（标题/模型/新对话）+ 消息流 + 底部固定输入区。
+- 输入区：引用 chips 可移除、「引用资料」弹窗（资讯搜索 / 题材 / 页面与研报三标签，多选、已引用标记）、「深度思考」标识、Enter 发送 / Shift+Enter 换行、发送按钮渐变圆形、生成中变停止按钮（AbortController 中断）。
+- 消息渲染：用户气泡右对齐并显示引用标签；助手左侧头像，思考过程折叠块（流式思考中展开、正文出现后自动收起、可手动展开），正文用 `react-markdown + remark-gfm` 渲染（标题/列表/表格/代码块/引用，表格横向滚动），有效 `[n]` 渲染为可点击角标跳转原文，流式输出带闪烁光标，完成后显示复制按钮、模型与耗时；下方展示参考资料列表（点击跳转原文）。
+- URL 预填：`#/chat?ref=market&q=...` 自动带上引用并发起提问（用于其他页面入口按钮）；支持 `ref=risk/signals/heat/brief/report:题材/topic:题材/news:id`。
+- 入口接入：侧栏新增「AI 对话」；今日注意力「问 AI 解读 →」；溯源研报/风险雷达/自定义信号面板的「追问 AI →」。
+- 新增依赖：`react-markdown`、`remark-gfm`（前端）。截图：`output/chat-empty.png`、`output/chat-signals-answer.png`（表格渲染+引用）、`output/chat-ref-picker.png`、`output/report-ai-panel.png`、`output/signals-ai-panel.png`、`output/mining-risk-ai.png`，均布局正常。
+- 构建：api、web 均 `build` 通过；状态：完成。

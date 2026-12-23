@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { insights, intel } from '../api';
 import { message, Modal, Tabs, Tag, Empty, Spin } from 'antd';
+import AiPanel from '../components/AiPanel';
 
 type TabKey = 'heat' | 'factors' | 'threads' | 'evidence' | 'brief' | 'diff' | 'risk';
 
@@ -36,6 +37,22 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const [topicItems, setTopicItems] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [briefRefreshing, setBriefRefreshing] = useState(false);
+  const [riskAi, setRiskAi] = useState<any>(null);
+  const [riskAiLoading, setRiskAiLoading] = useState(false);
+  const [riskAiError, setRiskAiError] = useState<string | null>(null);
+
+  const loadRiskAi = (refresh = false) => {
+    setRiskAiLoading(true); setRiskAiError(null);
+    insights.riskAi(refresh)
+      .then((r: any) => setRiskAi(r))
+      .catch((e: any) => setRiskAiError('AI 风险解读生成失败：' + e.message))
+      .finally(() => setRiskAiLoading(false));
+  };
+
+  // 进入「风险雷达」标签时再加载 AI 解读，避免拖慢首屏
+  useEffect(() => {
+    if (tab === 'risk' && radar && !riskAi && !riskAiLoading) loadRiskAi();
+  }, [tab, radar]);
 
   const refreshBrief = async () => {
     setBriefRefreshing(true);
@@ -106,7 +123,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
     <div className="vhead">
       <div className="crumb">实时资讯工作台 / <b>资讯深挖</b></div>
       <h1>资讯深挖 · 让情报为我所用</h1>
-      <p>14 个平台的原始资讯在这里被加工成三类产物：聚合（题材热度/平台分歧）、关联（归因证据/盘前简报）、挖掘（因子突变/事件演化）。每一条结论都能点开看到原始资讯证据。</p>
+      <p>18 个平台的原始资讯在这里被加工成三类产物：聚合（题材热度/平台分歧）、关联（归因证据/盘前简报）、挖掘（因子突变/事件演化）。每一条结论都能点开看到原始资讯证据。</p>
     </div>
 
     <Tabs activeKey={tab} onChange={k => changeTab(k as TabKey)} items={items.map(i => ({ key: i.key, label: <span>{i.label}</span> }))} />
@@ -298,6 +315,17 @@ export default function Mining({ go }: { go: (id: string) => void }) {
     </div>}
 
     {!loading && tab === 'risk' && radar && <div className="mining-grid">
+      <AiPanel
+        title="AI 风险解读"
+        subtitle="由大模型基于右侧风险雷达的真实高风险/中风险资讯生成，给出风险面概述、重点信号与应对提示；引用编号经校验。"
+        data={riskAi}
+        loading={riskAiLoading}
+        error={riskAiError}
+        onRefresh={() => loadRiskAi(true)}
+        onAsk={() => applyToPage('AI 对话', 'chat?ref=risk')}
+        askLabel="就风险追问 AI →"
+        emptyText="AI 风险解读暂不可用"
+      />
       <div className="panel">
         <h2>资讯风险雷达</h2>
         <p className="cap">从最新资讯识别制裁、立案、监管、减持等负面信号，按严重度聚合。点开可直接看原文。</p>

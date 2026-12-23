@@ -14,6 +14,20 @@ const BRIEF_SYSTEM_PROMPT = `你是一名严谨的中文财经晨报编辑，为
 4. 正文分 4 段，段落之间空一行，总字数 350~550 字：第一段隔夜外盘与海外映射；第二段近 24 小时最密集的核心主题；第三段风险与负面信号；第四段开盘关注与操作提示（注明不构成投资建议）。
 5. 语言简洁、客观，不堆砌形容词。`;
 
+const TOPIC_AI_SYSTEM_PROMPT = `你是一名严谨的中文投研分析师，正在为一个题材的热度数据撰写「综合研判」。必须遵守：
+1. 只能使用用户提供的「核验数据」与「可引用材料」，不得编造任何数字、事件、公司或来源。
+2. 每条事实性陈述句末用 [n] 标注出处，n 只能取材料中出现的编号；推断性判断不要标编号，并写明"推断"或"待验证"。
+3. 输出纯文本中文正文，不要标题、不要 Markdown 符号（不要 # 或 **）、不要列表符号、不要输出思考过程。
+4. 正文分 3 段，段落之间空一行，总字数 180~300 字：第一段说明当前热度状态与驱动事件；第二段说明持续性与市场含义（区分事实与推断）；第三段给出需跟踪的验证点与风险，结尾注明"不构成投资建议"。
+5. 语言客观克制，不堆砌形容词。`;
+
+const RISK_AI_SYSTEM_PROMPT = `你是一名严谨的中文风控分析师，正在为当日资讯风险雷达撰写「风险解读」。必须遵守：
+1. 只能使用用户提供的「风险统计」与「可引用材料」，不得编造任何数字、事件、公司或来源。
+2. 每条事实性陈述句末用 [n] 标注出处，n 只能取材料中出现的编号；没有材料支撑的判断写成"需关注 / 待验证"且不标编号。
+3. 输出纯文本中文正文，不要标题、不要 Markdown 符号（不要 # 或 **）、不要列表符号、不要输出思考过程。
+4. 正文分 3 段，段落之间空一行，总字数 160~280 字：第一段概述整体风险面（高/中/低数量与集中方向）；第二段聚焦最需关注的高风险信号及可能影响（引用 [n]）；第三段给出应对与跟踪提示，结尾注明"不构成投资建议"。
+5. 语言简洁、客观，不制造恐慌。`;
+
 type Row = {
   id: number; title: string; url: string; source: string;
   publishedAt: string; summary: string; category: string; dataKind: string;
@@ -578,6 +592,87 @@ export class InsightsService {
       references: refs,
       unverified: hits.length === 0,
     };
+  }
+
+  // ============ LLM 增强：题材 AI 研判 / 风险 AI 解读 ============
+
+  private aiCache = new Map<string, { at: number; data: any }>();
+
+  private async cachedAi(key: string, ttlMs: number, refresh: boolean, fn: () => Promise<any>) {
+    const hit = this.aiCache.get(key);
+    if (!refresh && hit && Date.now() - hit.at < ttlMs) return { ...hit.data, cached: true };
+    const data = await fn();
+    if (data?.generator === 'llm') this.aiCache.set(key, { at: Date.now(), data });
+    return data;
+  }
+
+  /** 题材 AI 研判：基于溯源研报中已核验的真实数据与引用，生成一段综合研判 */
+  async topicAi(topic: string, refresh = false) {
+    const def = TOPIC_DICT.find(d => d.name === topic) || TOPIC_DICT[0];
+    const name = def.name;
+    return this.cachedAi(`topic:${name}`, 10 * 60 * 1000, refresh, async () => {
+      const rep = await this.report(name);
+      const refs = rep.references.slice(0, 24);
+      const base = { topic: name, color: def.color, refs, generatedAt: new Date().toISOString() };
+      if (!rep.references.length) {
+        return { ...base, ai: null, generator: 'rule', fallbackReason: '该题材暂无命中资讯，无法生成研判' };
+      }
+      const cfg = getLlmConfig();
+      if (!cfg) return { ...base, ai: null, generator: 'rule', fallbackReason: '未配置 LLM 凭证' };
+      const validRefs = new Set(refs.map(r => r.ref));
+      const material = refs.map(r => `[${r.ref}] ${r.title}（来源：${r.source}，时间：${day(r.publishedAt)}）`).join('\n');
+      const facts = [
+        `命中资讯总数 ${rep.summary.total.value}；覆盖平台数 ${rep.summary.sources.value}；持续天数 ${rep.summary.days.value}；近 24h 新增 ${rep.summary.fresh.value}；高风险信号 ${rep.summary.highRisk.value}。`,
+        `四因子：覆盖度 ${rep.factors.coverage.value}、爆发 ${rep.factors.burst.value}、持续 ${rep.factors.persistence.value}、平台广度 ${rep.factors.breadth.value}、海外占比 ${rep.factors.overseasShare.value}。`,
+        rep.risks.length ? `风险信号：${rep.risks.slice(0, 6).map(r => `[${r.level}] ${r.title}`).join('；')}` : '未识别到风险信号。',
+        `系统规则结论（供参考，可不复述）：${rep.verdict.replace(/\[\d+\]/g, '')}`,
+      ].join('\n');
+      try {
+        const res = await chatCompletion(cfg, [
+          { role: 'system', content: TOPIC_AI_SYSTEM_PROMPT },
+          { role: 'user', content: `【题材】${name}\n【核验数据】\n${facts}\n\n【可引用材料】（编号即出处，正文只能引用以下编号）\n${material}\n\n请写出对该题材的综合研判。` },
+        ], { temperature: 0.3, maxTokens: 1400, timeoutMs: 45000 });
+        const ai = sanitizeLlmNarrative(res.content, validRefs);
+        if (!ai) throw new Error('LLM 正文清洗后为空');
+        return { ...base, ai, generator: 'llm', model: res.model, latencyMs: res.latencyMs, usage: res.usage };
+      } catch (e: any) {
+        return { ...base, ai: null, generator: 'rule', model: cfg.model, fallbackReason: String(e?.message || e).slice(0, 200) };
+      }
+    });
+  }
+
+  /** 风险 AI 解读：基于风险雷达中的真实高风险/中风险资讯，生成一段风控解读 */
+  async riskAi(refresh = false) {
+    return this.cachedAi('risk', 10 * 60 * 1000, refresh, async () => {
+      const radar = await this.riskRadar();
+      const flat: { ref: number; title: string; source: string; url: string; level: string; signal: string }[] = [];
+      let ref = 1;
+      for (const lv of radar.levels) {
+        const take = lv.level === '高' ? 6 : lv.level === '中' ? 5 : 3;
+        for (const it of lv.items.slice(0, take)) {
+          flat.push({ ref: ref++, title: it.title, source: it.source, url: it.url, level: lv.level, signal: it.signal });
+        }
+      }
+      const counts = radar.levels.map(l => ({ level: l.level, count: l.count }));
+      const base = { refs: flat, levels: counts, generatedAt: new Date().toISOString() };
+      if (!flat.length) return { ...base, ai: null, generator: 'rule', fallbackReason: '当前窗口内未识别到风险信号' };
+      const cfg = getLlmConfig();
+      if (!cfg) return { ...base, ai: null, generator: 'rule', fallbackReason: '未配置 LLM 凭证' };
+      const validRefs = new Set(flat.map(r => r.ref));
+      const material = flat.map(r => `[${r.ref}] [${r.level}] ${r.title}（来源：${r.source}，信号：${r.signal}）`).join('\n');
+      const stats = `高风险 ${counts.find(c => c.level === '高')?.count || 0} 条；中风险 ${counts.find(c => c.level === '中')?.count || 0} 条；低风险 ${counts.find(c => c.level === '低')?.count || 0} 条。`;
+      try {
+        const res = await chatCompletion(cfg, [
+          { role: 'system', content: RISK_AI_SYSTEM_PROMPT },
+          { role: 'user', content: `【风险统计】${stats}\n\n【可引用材料】（编号即出处，正文只能引用以下编号）\n${material}\n\n请写出今日风险解读。` },
+        ], { temperature: 0.3, maxTokens: 1400, timeoutMs: 45000 });
+        const ai = sanitizeLlmNarrative(res.content, validRefs);
+        if (!ai) throw new Error('LLM 正文清洗后为空');
+        return { ...base, ai, generator: 'llm', model: res.model, latencyMs: res.latencyMs, usage: res.usage };
+      } catch (e: any) {
+        return { ...base, ai: null, generator: 'rule', model: cfg.model, fallbackReason: String(e?.message || e).slice(0, 200) };
+      }
+    });
   }
 
   /** 总览：一次性返回三层关键指标，供情报页顶部卡片使用 */

@@ -91,6 +91,7 @@ export const signals = {
   create: (payload: { name: string; description?: string; conditions: any[] }) => postJson('/signals', payload),
   toggle: (id: number, enabled: boolean) => postJson(`/signals/${id}/toggle`, { enabled }),
   remove: (id: number) => postJson(`/signals/${id}/remove`),
+  aiSummary: (refresh = false) => api('/signals/ai-summary' + (refresh ? '?refresh=1' : '')),
 };
 
 export const market = {
@@ -111,7 +112,70 @@ export const insights = {
   eventCluster: () => api('/insights/event-cluster'),
   leadLag: () => api('/insights/lead-lag'),
   report: (topic: string) => api(`/insights/report?topic=${encodeURIComponent(topic)}`),
+  topicAi: (topic: string, refresh = false) => api(`/insights/topic-ai?topic=${encodeURIComponent(topic)}${refresh ? '&refresh=1' : ''}`),
+  riskAi: (refresh = false) => api('/insights/risk-ai' + (refresh ? '?refresh=1' : '')),
 };
+
+export type ChatRef = { type: string; id?: number; topic?: string; page?: string; label?: string };
+
+export const chat = {
+  sessions: () => api('/chat/sessions'),
+  session: (id: number) => api(`/chat/sessions/${id}`),
+  refOptions: () => api('/chat/ref-options'),
+  rename: (id: number, title: string) => postJson(`/chat/sessions/${id}/rename`, { title }),
+  remove: (id: number) => postJson(`/chat/sessions/${id}/remove`),
+};
+
+/** 流式对话：POST /api/chat/stream（SSE），按事件回调增量 */
+export async function streamChat(
+  body: { sessionId?: number | null; content: string; refs?: ChatRef[] },
+  handlers: {
+    onMeta?: (m: any) => void;
+    onReasoning?: (d: string) => void;
+    onContent?: (d: string) => void;
+    onDone?: (d: any) => void;
+    onError?: (msg: string) => void;
+  },
+  signal?: AbortSignal,
+) {
+  const res = await fetch(`${BASE}/api/chat/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const data = await res.json().catch(() => ({}));
+    const m = data?.message;
+    throw new Error(Array.isArray(m) ? m.join('；') : (m || `对话接口失败：${res.status}`));
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  const handle = (block: string) => {
+    const ev = (block.match(/^event: (.+)$/m) || [])[1];
+    const dataLine = (block.match(/^data: (.*)$/m) || [])[1];
+    if (!ev || !dataLine) return;
+    let j: any;
+    try { j = JSON.parse(dataLine); } catch { return; }
+    if (ev === 'meta') handlers.onMeta?.(j);
+    else if (ev === 'reasoning') handlers.onReasoning?.(j.d || '');
+    else if (ev === 'content') handlers.onContent?.(j.d || '');
+    else if (ev === 'done') handlers.onDone?.(j);
+    else if (ev === 'error') handlers.onError?.(j.message || '生成失败');
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      handle(buf.slice(0, idx));
+      buf = buf.slice(idx + 2);
+    }
+  }
+  if (buf.trim()) handle(buf);
+}
 
 export const endpoints = {
   days: '/days', overview: '/overview', agents: '/agents',
