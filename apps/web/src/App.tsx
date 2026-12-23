@@ -175,7 +175,7 @@ function Shell() {
     case 'overview': page = <Overview agents={agents} go={go} />; break;
     case 'themes': page = <Themes />; break;
     case 'timeline': page = <Timeline />; break;
-    case 'attention': page = <Attention />; break;
+    case 'attention': page = <Attention go={go} />; break;
     case 'overseas': page = <Overseas />; break;
     case 'sentiment': page = <Sentiment />; break;
     case 'source': page = <Source />; break;

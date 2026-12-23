@@ -72,6 +72,11 @@ export const notify = {
   logs: () => api('/notify/logs'),
 };
 
+export const market = {
+  state: () => api('/market/state'),
+  refresh: () => api('/market/state/refresh'),
+};
+
 export const insights = {
   overview: () => api('/insights/overview'),
   topicHeat: () => api('/insights/topic-heat'),

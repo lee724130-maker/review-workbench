@@ -8,6 +8,7 @@ import { ReviewModule, ReviewService } from './modules/review/review.controller'
 import { IntelligenceModule } from './modules/intelligence/intelligence.controller';
 import { InsightsModule } from './modules/insights/insights.controller';
 import { NotifyModule } from './modules/notify/notify.controller';
+import { MarketModule } from './modules/market/market.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -71,6 +72,7 @@ export class RunController {
     IntelligenceModule,
     InsightsModule,
     NotifyModule,
+    MarketModule,
   ],
   controllers: [RunController],
   providers: [],
