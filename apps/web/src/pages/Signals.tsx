@@ -52,7 +52,7 @@ export default function Signals() {
     try {
       const d = await sigApi.evaluate();
       setData(d);
-      loadAi(); // AI 点评异步加载，不阻塞信号评估渲染
+      // AI 点评不自动调用，仅当用户点击面板上的「生成 AI 解读」按钮后才请求模型
     } catch (e: any) {
       message.error('加载信号评估失败：' + e.message);
     } finally {
@@ -162,7 +162,7 @@ export default function Signals() {
       data={ai}
       loading={aiLoading}
       error={aiError}
-      onRefresh={() => loadAi(true)}
+      onGenerate={loadAi}
       onAsk={() => nav('/chat?ref=signals')}
       askLabel="就信号追问 AI →"
       emptyText="AI 点评暂不可用"

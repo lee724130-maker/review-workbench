@@ -23,14 +23,15 @@ function fmt(iso?: string) {
 /** LLM 生成段落面板：题材研判 / 风险解读 / 信号点评 共用
  *  正文中的 [n] 可点击查看对应引用资讯；生成失败/未配置时展示降级原因，不影响页面其它内容。 */
 export default function AiPanel({
-  title, subtitle, data, loading, error, onRefresh, onAsk, askLabel = '继续追问 AI →', emptyText,
+  title, subtitle, data, loading, error, onGenerate, onAsk, askLabel = '继续追问 AI →', emptyText,
 }: {
   title: string;
   subtitle?: string;
   data: AiData | null;
   loading: boolean;
   error?: string | null;
-  onRefresh?: () => void;
+  /** 仅点击按钮时调用（refresh=false 走缓存/首次生成，refresh=true 强制重新生成）；组件绝不自动触发 */
+  onGenerate?: (refresh: boolean) => void;
   onAsk?: () => void;
   askLabel?: string;
   emptyText?: string;
@@ -68,9 +69,10 @@ export default function AiPanel({
           <span className="ai-badge rule" title={data.fallbackReason || ''}>规则版{data.fallbackReason ? ` · ${data.fallbackReason.slice(0, 28)}` : ''}</span>
         )}
         <span style={{ flex: 1 }} />
-        {onRefresh && (
-          <button className="btn" onClick={onRefresh} disabled={loading} title="重新调用模型生成">
-            {loading ? '生成中…' : '重新生成'}
+        {onGenerate && (
+          <button className={`btn ${data ? '' : 'primary'}`} onClick={() => onGenerate(!!data)} disabled={loading}
+            title={data ? '重新调用模型生成（会消耗 token）' : '点击后才调用模型生成（会消耗 token）'}>
+            {loading ? '生成中…' : data ? '重新生成' : '✦ 生成 AI 解读'}
           </button>
         )}
         {onAsk && <button className="btn primary" onClick={onAsk}>{askLabel}</button>}
@@ -82,7 +84,7 @@ export default function AiPanel({
         {!loading && !error && data && !data.ai && (
           <div className="ai-fallback">{emptyText || '暂时无法生成 AI 内容'}：{data.fallbackReason || '模型未返回内容'}</div>
         )}
-        {!loading && !error && !data && <div className="ai-fallback">{emptyText || '暂无内容'}</div>}
+        {!loading && !error && !data && <div className="ai-fallback">{onGenerate ? '点击右上角「生成 AI 解读」后才会调用模型（未点击不消耗 token）' : (emptyText || '暂无内容')}</div>}
         {!loading && data?.ai && (
           <div className="ai-panel-foot">
             <span>{data.generatedAt ? `生成于 ${fmt(data.generatedAt)}` : ''} · 共 {refs.length} 条引用可溯源 · 不构成投资建议</span>

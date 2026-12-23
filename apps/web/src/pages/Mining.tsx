@@ -37,11 +37,11 @@ export default function Mining({ go }: { go: (id: string) => void }) {
   const [topicItems, setTopicItems] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [briefRefreshing, setBriefRefreshing] = useState(false);
-  const [briefLoaded, setBriefLoaded] = useState(false);
   const [riskAi, setRiskAi] = useState<any>(null);
   const [riskAiLoading, setRiskAiLoading] = useState(false);
   const [riskAiError, setRiskAiError] = useState<string | null>(null);
 
+  // AI 风险解读不自动调用，仅当用户点击面板上的「生成 AI 解读」按钮后才请求模型
   const loadRiskAi = (refresh = false) => {
     setRiskAiLoading(true); setRiskAiError(null);
     insights.riskAi(refresh)
@@ -50,28 +50,14 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       .finally(() => setRiskAiLoading(false));
   };
 
-  // 仅首次进入「风险雷达」标签时加载一次 AI 解读；生成后切走再切回直接展示，不重复请求模型
-  useEffect(() => {
-    if (tab === 'risk' && radar && !riskAi && !riskAiLoading && !riskAiError) loadRiskAi(false);
-  }, [tab, radar]);
-
-  // 仅首次进入「盘前简报」标签时加载一次；后续切标签直接展示，不重复调用
-  useEffect(() => {
-    if (tab === 'brief' && !briefLoaded) {
-      setBriefLoaded(true);
-      insights.dailyBrief(false)
-        .then((b: any) => setBrief(b))
-        .catch((e: any) => message.error('晨报加载失败：' + e.message));
-    }
-  }, [tab, briefLoaded]);
-
-  // 只有点「重新生成」才带 refresh=true，真正调用模型扣 token
-  const refreshBrief = async () => {
+  // 盘前晨报不自动调用，仅当用户点击「生成 AI 解读」按钮后才请求：
+  // refresh=false 走缓存/首次生成，refresh=true 强制重新生成（扣 token）
+  const generateBrief = async (refresh = false) => {
     setBriefRefreshing(true);
     try {
-      const b = await insights.dailyBrief(true);
+      const b = await insights.dailyBrief(refresh);
       setBrief(b);
-      if (b.generator === 'llm') message.success(`晨报已由 ${b.model} 重新生成`);
+      if (b.generator === 'llm') message.success(`晨报已由 ${b.model} 生成`);
       else message.warning('LLM 不可用，已降级为规则版晨报');
     } catch (e: any) { message.error('晨报生成失败：' + e.message); }
     finally { setBriefRefreshing(false); }
@@ -265,6 +251,17 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       </div>
     </div>}
 
+    {!loading && tab === 'brief' && !brief && <div className="panel">
+      <div className="brief-head">
+        <h2>盘前晨报</h2>
+        <button className="btn primary" onClick={() => generateBrief(false)} disabled={briefRefreshing}
+          title="点击后才调用模型生成（会消耗 token）">
+          {briefRefreshing ? '生成中…' : '✦ 生成 AI 解读'}
+        </button>
+      </div>
+      <div className="ai-fallback">点击右上角「生成 AI 解读」后才会调用模型（未点击不消耗 token）</div>
+    </div>}
+
     {!loading && tab === 'brief' && brief && <div className="brief-grid">
       <div className="panel">
         <div className="brief-head">
@@ -276,7 +273,8 @@ export default function Mining({ go }: { go: (id: string) => void }) {
                 ? `规则版降级${brief.llm?.fallbackReason ? ' · ' + brief.llm.fallbackReason.slice(0, 36) : ''}`
                 : '规则版 · 未配置 LLM'}
           </span>
-          <button className="btn" onClick={refreshBrief} disabled={briefRefreshing}>{briefRefreshing ? '生成中…' : '重新生成'}</button>
+          <button className="btn" onClick={() => generateBrief(true)} disabled={briefRefreshing}
+            title="重新调用模型生成（会消耗 token）">{briefRefreshing ? '生成中…' : '重新生成'}</button>
         </div>
         <p className="cap">从 {brief.total} 条最新资讯生成的可读晨报。引用编号 [n] 可点击，对应右侧引用清单；出处由检索层独立产出，LLM 正文中不存在的编号会被自动剔除，避免编造出处。</p>
         <div className="narrative">
@@ -332,7 +330,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
         data={riskAi}
         loading={riskAiLoading}
         error={riskAiError}
-        onRefresh={() => loadRiskAi(true)}
+        onGenerate={loadRiskAi}
         onAsk={() => applyToPage('AI 对话', 'chat?ref=risk')}
         askLabel="就风险追问 AI →"
         emptyText="AI 风险解读暂不可用"

@@ -86,8 +86,7 @@ export default function Report({ go }: { go?: (id: string) => void }) {
     insights.report(topic).then((r: any) => setReport(r))
       .catch((e: any) => message.error('研报生成失败：' + e.message))
       .finally(() => setLoading(false));
-    // AI 研判独立异步加载，不阻塞研报主体渲染
-    loadAi(topic);
+    // AI 研判不自动调用，仅当用户点击面板上的「生成 AI 解读」按钮后才请求模型
   }, [topic]);
 
   const openRef = (r: Ref) => setDetail(r);
@@ -178,7 +177,7 @@ ${r.references.map(x => `<div class="ref"><b>[${x.ref}]</b> ${x.title}<span clas
         data={ai}
         loading={aiLoading}
         error={aiError}
-        onRefresh={() => loadAi(topic, true)}
+        onGenerate={(refresh) => loadAi(topic, refresh)}
         onAsk={go ? () => go(`chat?ref=report:${encodeURIComponent(report.topic)}`) : undefined}
         askLabel="就这份研报追问 AI →"
         emptyText="AI 研判暂不可用"

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { insights } from '../api';
+import { message } from 'antd';
 
 const MODULES = [
   {
@@ -21,7 +22,19 @@ const MODULES = [
 
 export default function Premarket({ go }: { go: (id: string) => void }) {
   const [brief, setBrief] = useState<any>(null);
-  useEffect(() => { insights.dailyBrief().then(setBrief).catch(() => {}); }, []);
+  const [generating, setGenerating] = useState(false);
+  // 晨报不自动调用，仅当用户点击「生成 AI 解读」按钮后才请求模型：
+  // refresh=false 走缓存/首次生成，refresh=true 强制重新生成（扣 token）
+  const generateBrief = async (refresh = false) => {
+    setGenerating(true);
+    try {
+      const b = await insights.dailyBrief(refresh);
+      setBrief(b);
+      if (b.generator === 'llm') message.success(`晨报已由 ${b.model} 生成`);
+      else message.warning('LLM 不可用，已降级为规则版晨报');
+    } catch (e: any) { message.error('晨报生成失败：' + e.message); }
+    finally { setGenerating(false); }
+  };
   return <>
     <div className="vhead">
       <div className="crumb">实时资讯工作台 / <b>盘前态势组</b></div>
@@ -45,8 +58,19 @@ export default function Premarket({ go }: { go: (id: string) => void }) {
     </div>
 
     <div className="panel" style={{ marginTop: 18 }}>
-      <h2>隔夜资讯速览 · 自动生成</h2>
-      <p className="cap">{brief ? `由 ${brief.total} 条近 24 小时资讯自动成稿，按分类归档。开盘前两分钟扫一遍，知道夜里发生了什么。` : '正在生成简报…'}</p>
+      <div className="brief-head">
+        <h2>隔夜资讯速览</h2>
+        {brief && <span className={`brief-gen ${brief.generator === 'llm' ? 'llm' : 'rule'}`}>
+          {brief.generator === 'llm' ? `LLM 生成 · ${brief.model}${brief.cached ? ' · 缓存' : ''}` : '规则版'}
+        </span>}
+        <button className={`btn ${brief ? '' : 'primary'}`} onClick={() => generateBrief(!!brief)} disabled={generating}
+          title={brief ? '重新调用模型生成（会消耗 token）' : '点击后才调用模型生成（会消耗 token）'}>
+          {generating ? '生成中…' : brief ? '重新生成' : '✦ 生成 AI 解读'}
+        </button>
+      </div>
+      <p className="cap">{brief
+        ? `由 ${brief.total} 条近 24 小时资讯成稿，按分类归档。开盘前两分钟扫一遍，知道夜里发生了什么。`
+        : '点击右上角「生成 AI 解读」后才会调用模型（未点击不消耗 token）。'}</p>
       <div className="grid3">
         {brief?.sections?.slice(0, 6).map((s: any) => <div key={s.category} className="brief-section" style={{ margin: 0 }}>
           <div className="brief-title">{s.category} <span>{s.count} 条</span></div>

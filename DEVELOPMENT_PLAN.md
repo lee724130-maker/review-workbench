@@ -489,3 +489,25 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 
 ### 开工建议
 - 明日先确认用户是否已备好部署资料；若已备好直接推进 P0，否则先做本地回归与功能验收。不要主动创建定时任务或改动网站界面，除非用户再次要求。
+
+## 25. 全站 LLM 调用改为按钮触发（2026-12-23 收尾追加）
+
+用户要求「再检查其他页面有没有这种自动持久化调用的问题，都要设定一个按钮，除非我点击按钮不然不允许调用，检查完今天的工作才能结束」。
+
+### 排查结论（全站 LLM 入口清单）
+- `api/index.ts` 中仅 5 个 LLM 入口：`dailyBrief`、`topicAi`、`riskAi`、`aiSummary`、`streamChat`。
+- 后端 `@Interval` 仅 `intelligence.service.ts` 的 5 分钟抓取资讯（纯规则，无 LLM）；无 `@Cron`、无定时 LLM 任务。
+- 逐页核对：Chat 仅用户发送/URL 预填提问触发；Mining ⑤⑦、Premarket、Report、Signals 存在进入页面/切换标签自动调用，需全部改为按钮触发。
+
+### 改动（5 个前端文件）
+- `components/AiPanel.tsx`：`onRefresh?: () => void` → `onGenerate?: (refresh: boolean) => void`；组件不再假设已有数据，无数据时显示主按钮「✦ 生成 AI 解读」（`onGenerate(false)`），有数据时显示「重新生成」（`onGenerate(true)`）；占位文案明确「点击右上角「生成 AI 解读」后才会调用模型（未点击不消耗 token）」。
+- `pages/Report.tsx`：`[topic]` effect 移除自动 `loadAi(topic)`；`AiPanel` 改 `onGenerate={(refresh) => loadAi(topic, refresh)}`。
+- `pages/Signals.tsx`：`load()` 移除自动 `loadAi()`；`AiPanel` 改 `onGenerate={loadAi}`。
+- `pages/Mining.tsx`：删除两处自动加载 `useEffect`（`tab==='risk'` 的 `loadRiskAi(false)`、`tab==='brief'` 的 `insights.dailyBrief(false)`）与 `briefLoaded`；`generateBrief(refresh=false)` 统一处理首次生成与重新生成；⑤ 无 brief 时渲染「✦ 生成 AI 解读」按钮面板，有 brief 时「重新生成」带 `refresh=true`；⑦ `AiPanel` 改 `onGenerate={loadRiskAi}`。
+- `pages/Premarket.tsx`：删除挂载时 `insights.dailyBrief()`；「隔夜资讯速览」加 `brief-head` +「✦ 生成 AI 解读」按钮（有内容后「重新生成」），不再显示「正在生成简报…」。
+
+### 验证
+- `npm run build -w apps/web` 通过（`tsc --noEmit` 无错）。
+- CDP 无头浏览器遍历全部 14 个侧栏页面 + 资讯深挖 ①-⑦ 标签来回切换，拦截 Network：LLM 请求 **0 次**；`GET /api/llm/status` 前后均为 `calls:8 / totalTokens:16178`，零增长。
+- 逐标签点击验证：⑤ 盘前简报、⑦ 风险雷达、数字溯源研报、自定义信号、盘前态势组均出现「✦ 生成 AI 解读」门控按钮；点按钮前无任何请求，点击「生成」仅发出对应接口且不带 `refresh`（CDP Fetch 拦截确认 `daily-brief` 请求，测试请求全部拦截未消耗 token）。
+- README「LLM 增强」「AI 结果持久化缓存」两节同步更新为「按钮触发 + 零自动调用」口径。
