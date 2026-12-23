@@ -238,3 +238,9 @@ API：`POST /api/chat/stream`（SSE：`meta` / `reasoning` / `content` / `done` 
 - **AI 综合研判**（数字溯源研报页）：基于研报已核验的指标、四因子与风险信号生成 3 段研判（驱动逻辑 / 持续性与市场含义 / 验证点与风险），引用编号校验；导出 HTML 研报时一并带上。`GET /api/insights/topic-ai?topic=题材名&refresh=1`
 - **AI 风险解读**（资讯深挖 → ⑦ 风险雷达）：基于高/中/低风险真实资讯生成风险面概述、重点信号与应对提示。`GET /api/insights/risk-ai?refresh=1`
 - **AI 信号点评**（自定义信号页）：基于信号规则、命中题材、指标值与 7 日回测生成点评与跟踪建议。`GET /api/signals/ai-summary?refresh=1`
+
+## LLM 额度 / 429 监控
+
+全站 LLM 调用（晨报、AI 对话、研报研判、风险解读、信号点评）统一记录成功/失败与 token 消耗到 `output/llm-status.json`（不入库）。百炼 OpenAI 兼容接口不暴露账户余额，因此以 HTTP 429 或额度耗尽类错误码（`Throttling.AllocationQuota`、`InsufficientBalance` 等）作为额度不足的硬信号；一旦触发，`quotaExhausted` 置为 `true` 并记录错误码与时间，此时应更换模型或充值。
+
+状态查询：`GET /api/llm/status`（返回 `calls` / `totalTokens` / `quotaErrors` / `quotaExhausted` / `lastQuotaError`）。不设定时轮询任务，在触发 429 时人工检查并提醒即可。

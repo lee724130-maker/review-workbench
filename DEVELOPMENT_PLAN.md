@@ -458,9 +458,27 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 前端每次删除改为先弹自定义确认 Modal：`是否确认删除此对话？此操作不可恢复！` + 会话名 + 「今日不再提示」勾选框 + 「取消 / 确认删除」按钮；`askRemove` 做 `e.stopPropagation()` 并校验 id 为数字，确保点哪条删哪条；勾选「今日不再提示」后按本地日期写入 `localStorage.chat_del_notip_date`，当天再删直接执行、跨天失效。
 - 实测：弹窗文案/勾选框/按钮齐全，取消不改数据，确认只删被点那条；勾选后第二次删除直接生效不弹窗；截图 `output/chat-del-modal.png`。
 
-### 补充（LLM 额度 / 429 监控提醒）
-- 背景：百炼 OpenAI 兼容接口只返回每次调用的 `usage`，不暴露账户余额；按用户选择「仅本对话定时提醒」+「以 429/额度不足为硬信号」，不改网站界面。
+### 补充（LLM 额度 / 429 监控记录）
+- 背景：百炼 OpenAI 兼容接口只返回每次调用的 `usage`，不暴露账户余额；按用户最终选择「不设定时任务，以 429/额度不足为硬信号，触发时提醒换模型」，不改网站界面。
 - 新增 `modules/insights/llm-status.ts`：本地文件 `output/llm-status.json` 持久化调用次数、累计 token、429 次数、`quotaExhausted`、`lastQuotaError`；`isQuotaError()` 识别 HTTP 429 及 `Throttling.AllocationQuota`/`InsufficientBalance`/`额度`/`余额` 等错误码；`recordLlmSuccess/recordLlmFailure/resetLlmStatus`。
 - `modules/insights/llm.ts` 的 `chatCompletion` 与 `streamChatCompletion` 统一接入成功/失败记录（覆盖晨报、研报研判、风险解读、信号点评、AI 对话全部路径）；`app.module.ts` 新增 `GET /api/llm/status` 只读接口；`.gitignore` 忽略状态文件。
-- 创建 WorkBuddy 定时任务「LLM 额度/429 监控提醒」（`FREQ=HOURLY;INTERVAL=1`，每小时为定时任务最细粒度）：直接读状态文件（不依赖后端进程在线），`quotaExhausted` 时在当前对话醒目提醒换模型/充值，正常时一行简报。
+- 使用方式：一旦用户或开发测试触发 429，`output/llm-status.json` 会标记 `quotaExhausted: true` 并写入错误码与时间；此时在对话中提醒用户换模型/充值即可。曾短暂创建过每小时的 WorkBuddy 定时任务，按用户要求已删除，不做定时轮询。
 - 实测：429/额度错误码识别 5 组用例全 PASS，token 累计与状态文件/接口一致，重置生效；已重置为干净状态。
+
+## 24. 当日收尾与明日计划（2026-12-23）
+
+### 今日完成
+- 首页改为「AI 对话」、`AI 对话` 侧栏置顶；侧栏折叠改为 60px 图标窄栏（图标放大 + 动画 + 悬停提示）。
+- 对话页体验修复：参考资料默认折叠（限高滚动）、流式生成时可自由上滚 + 「回到底部」按钮、删除会话二次确认弹窗（「今日不再提示」勾选 + 确认/取消）+ 后端 id 校验。
+- 清理了开发测试产生的 6 条对话会话与后续测试会话，用户对话列表为空。
+- LLM 额度/429 监控：全站 LLM 调用成功/失败与 token 累计落盘 `output/llm-status.json`，`GET /api/llm/status` 只读接口；不设定时任务，触发 429 时提醒换模型。
+- 提交均已推送：`0b576a8`、`be208f7`、`16ad0d3`、`69e004d`（外加当日早些的 `f5d1b15`、`425ac2f`、`5ae071f`）。
+
+### 明日待办清单（按优先级）
+1. **P0 实际部署**：等用户提供服务器 IP / SSH / 域名 / 备案后，按 `deploy/` 方案部署上线（当前所有功能本地已完成，唯一外部阻塞项）。
+2. **LLM 额度与 429**：用户或开发测试一旦触发 429，读取 `output/llm-status.json`（或 `GET /api/llm/status`）确认 `quotaExhausted`，提醒用户换模型/充值；充值或换模型后按需调用 `resetLlmStatus()` 清除告警状态。测试对话后务必清理 `chat_sessions`/`chat_messages`，避免污染用户对话列表。
+3. **本地服务拉起**：环境约每 20 分钟回收后台进程，需查看时按顺序启动 MySQL(3306) → api(`node apps/api/dist/main.js`) → web(vite 5174)；5173 被其他项目占用。
+4. **可选增强（均需用户确认）**：akshare 真实行情、RSSHub 实际接入（当前仅预留 `RSSHUB_BASE` + 6 路由）、网站内即时 429 提示条（当前按用户选择未做）。
+
+### 开工建议
+- 明日先确认用户是否已备好部署资料；若已备好直接推进 P0，否则先做本地回归与功能验收。不要主动创建定时任务或改动网站界面，除非用户再次要求。
