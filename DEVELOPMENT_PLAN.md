@@ -441,3 +441,9 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 
 ### 补充（首页调整）
 - 按用户要求把「AI 对话」设为站点首页：访问根路径（`/`）直接进入对话页，未知路由也回落到对话页；左侧边栏「AI 对话」移到第一位。截图 `output/home-chat.png`。
+
+### 补充（侧栏折叠改为图标窄栏）
+- 按用户要求：收起侧栏不再完全消失，而是收缩为 60px 只显示图标的窄栏；每个导航项只保留图标、文字/计数/副标题/提示/agent 文案平滑收起，图标由 18px 弹性放大到 26px（圆角 5→8px，字号 11→14px），并带宽度、透明度、缩放的统一过渡动画（cubic-bezier(.4,0,.2,1) + 图标弹性 .34,1.4,.64,1）。
+- `App.tsx`：NAV 每项新增唯一单字 `icon`（✦/情/挖/质/研/信/盘/归/因/注/险/司/链/账，避免「数」「复」重复），`.nav-item` 加 `title={n.name}` 悬停提示，logo 折叠态点击可展开，`.agent-entry` 拆出 `.agent-txt`、note 用 `<div className="note">` 包裹。
+- `styles.css`：`.sidebar.collapsed` 宽 60px 保留右边框；新增 `.brand-text`、`.nav-item .txt`、`.cnt`、`.nav-hint`、`.agent-txt` 的 `max-width/max-height + opacity` 收起规则；`.brand` 加 `flex:0 0 auto` 防 logo 被压缩裁切，折叠态 `.txt` 加 `max-height:0` 防内部 note 逐字换行撑高导航项（此坑曾导致图标间距异常拉大）。
+- 实测：折叠后侧栏 60px、图标 26–28px（active 微微 scale 1.08）、`.txt` 宽高归 0、14 项间距均匀 46px，动画中间态过渡自然；截图 `output/sidebar-expanded.png`、`output/sidebar-collapsing.png`、`output/sidebar-collapsed.png`。

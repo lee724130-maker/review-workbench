@@ -23,21 +23,22 @@ import { message, Modal } from 'antd';
 
 const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
 
+// icon：侧栏收起时只显示的单字图标（每个页面唯一，避免「数」「复」重复）
 const NAV = [
-  { id: 'chat', name: 'AI 对话', cnt: '', note: '引用资讯与页面问答' },
-  { id: 'intelligence', name: '情报工作台', cnt: '', note: '实时资讯 · 命中提醒' },
-  { id: 'mining', name: '资讯深挖', cnt: '', note: '热度 · 因子 · 事件链' },
-  { id: 'quality', name: '数据质量', cnt: '', note: '三层去重 · 源健康 · 三态' },
-  { id: 'report', name: '数字溯源研报', cnt: '', note: '每个数字可溯源' },
-  { id: 'signals', name: '自定义信号', cnt: '', note: '规则配置 · 命中验证' },
-  { id: 'premarket', name: '盘前态势组', cnt: '3' },
-  { id: 'overview', name: '复盘归因组', cnt: '7' },
-  { id: 'factors', name: '因子挖掘组', cnt: '1' },
-  { id: 'attention', name: '今日注意力', cnt: '', note: '追一条消息从首发到...' },
-  { id: 'risk', name: '一键风险扫描', cnt: '', note: '跟踪仓全量，立案/监管' },
-  { id: 'company', name: '上市公司调研', cnt: '', note: '穿透到环节：产品、客...' },
-  { id: 'chain', name: '产业链挖掘', cnt: '', note: '上下游链条定位 全链...' },
-  { id: 'ledger', name: '复盘账本', cnt: '', note: '逐日归档，可回看的账' },
+  { id: 'chat', name: 'AI 对话', icon: '✦', cnt: '', note: '引用资讯与页面问答' },
+  { id: 'intelligence', name: '情报工作台', icon: '情', cnt: '', note: '实时资讯 · 命中提醒' },
+  { id: 'mining', name: '资讯深挖', icon: '挖', cnt: '', note: '热度 · 因子 · 事件链' },
+  { id: 'quality', name: '数据质量', icon: '质', cnt: '', note: '三层去重 · 源健康 · 三态' },
+  { id: 'report', name: '数字溯源研报', icon: '研', cnt: '', note: '每个数字可溯源' },
+  { id: 'signals', name: '自定义信号', icon: '信', cnt: '', note: '规则配置 · 命中验证' },
+  { id: 'premarket', name: '盘前态势组', icon: '盘', cnt: '3' },
+  { id: 'overview', name: '复盘归因组', icon: '归', cnt: '7' },
+  { id: 'factors', name: '因子挖掘组', icon: '因', cnt: '1' },
+  { id: 'attention', name: '今日注意力', icon: '注', cnt: '', note: '追一条消息从首发到...' },
+  { id: 'risk', name: '一键风险扫描', icon: '险', cnt: '', note: '跟踪仓全量，立案/监管' },
+  { id: 'company', name: '上市公司调研', icon: '司', cnt: '', note: '穿透到环节：产品、客...' },
+  { id: 'chain', name: '产业链挖掘', icon: '链', cnt: '', note: '上下游链条定位 全链...' },
+  { id: 'ledger', name: '复盘账本', icon: '账', cnt: '', note: '逐日归档，可回看的账' },
 ];
 
 const PAGE_NAMES: Record<string, string> = {
@@ -210,20 +211,26 @@ function Shell() {
       <div className="app-body">
         <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
           <div className="brand">
-            <div className="logo">✳</div>
-            <div className="who">实时资讯工作台</div>
-            <div className="sub">{sourceCount || 14} 个源 · 实时聚合与深挖</div>
+            <div className="logo" title={collapsed ? '展开侧栏' : '实时资讯工作台'} onClick={() => { if (collapsed) toggleSidebar(); }}>✳</div>
+            <div className="brand-text">
+              <div className="who">实时资讯工作台</div>
+              <div className="sub">{sourceCount || 14} 个源 · 实时聚合与深挖</div>
+            </div>
           </div>
           <nav className="nav">
-            {NAV.map((n, i) => <div key={n.id} className={`nav-item ${current === n.id ? 'active' : ''}`} onClick={() => go(n.id)}>
-              <span className="ni" style={{ background: ICON_COLORS[i % ICON_COLORS.length] }}>{n.name[0]}</span>
-              <span className="txt">{n.name}{n.note && <div style={{ fontSize: 10, color: 'var(--muted)' }}>{n.note}</div>}</span>
+            {NAV.map((n, i) => <div key={n.id} title={n.name}
+              className={`nav-item ${current === n.id ? 'active' : ''}`}
+              onClick={() => go(n.id)}>
+              <span className="ni" style={{ background: ICON_COLORS[i % ICON_COLORS.length] }}>{n.icon}</span>
+              <span className="txt">{n.name}{n.note && <div className="note">{n.note}</div>}</span>
               <span className="cnt">{n.cnt}</span>
             </div>)}
             <div className="nav-sep" />
             <div className="nav-hint">复盘账本 · 每日 12:17 自动归档<br />规律是攒出来的，不是灵感</div>
           </nav>
-          <div className="agent-entry" onClick={() => go('agents')}><span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: 'var(--green)', marginRight: 6 }} />agent 接入</div>
+          <div className="agent-entry" onClick={() => go('agents')} title="agent 接入">
+            <span className="led" /><span className="agent-txt">agent 接入</span>
+          </div>
         </aside>
         <main className="stage" style={{ flex: 1, overflowY: 'auto', padding: '26px 34px 40px' }}><div key={refreshKey}>{page}</div></main>
       </div>
