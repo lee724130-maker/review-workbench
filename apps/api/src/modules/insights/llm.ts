@@ -2,7 +2,9 @@
  * LLM 调用封装（阿里云百炼 OpenAI 兼容接口）
  * 凭证从环境变量读取：LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
  * 未配置时返回 null，由调用方降级到规则版，不影响主流程。
+ * 每次调用的成功/失败与额度错误会记录到 llm-status.ts，供定时任务检查告警。
  */
+import { recordLlmSuccess, recordLlmFailure } from './llm-status';
 
 export type LlmConfig = { baseUrl: string; apiKey: string; model: string };
 
@@ -38,13 +40,30 @@ export async function chatCompletion(
       }),
     });
     const text = await res.text();
-    if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${text.slice(0, 200)}`);
+    if (!res.ok) {
+      recordLlmFailure(res.status, text);
+      throw new Error(`LLM HTTP ${res.status}: ${text.slice(0, 200)}`);
+    }
     let data: any;
-    try { data = JSON.parse(text); } catch { throw new Error('LLM 返回非 JSON'); }
+    try { data = JSON.parse(text); } catch {
+      recordLlmFailure(res.status, 'LLM 返回非 JSON');
+      throw new Error('LLM 返回非 JSON');
+    }
     const choice = data?.choices?.[0];
     const content = String(choice?.message?.content || '').trim();
-    if (!content) throw new Error('LLM 返回空正文');
+    if (!content) {
+      recordLlmFailure(res.status, 'LLM 返回空正文');
+      throw new Error('LLM 返回空正文');
+    }
+    recordLlmSuccess(data?.usage);
     return { content, model: data?.model || cfg.model, latencyMs: Date.now() - started, usage: data?.usage };
+  } catch (e: any) {
+    if (ctl.signal.aborted && !(e instanceof Error && /超时/.test(e.message))) {
+      recordLlmFailure(null, 'LLM 请求超时/中断');
+    } else if (!String(e?.message || '').startsWith('LLM HTTP') && !/返回非 JSON|返回空正文/.test(String(e?.message || ''))) {
+      recordLlmFailure(null, String(e?.message || e));
+    }
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -107,6 +126,7 @@ export async function streamChatCompletion(
     });
     if (!res.ok || !res.body) {
       const text = await res.text().catch(() => '');
+      recordLlmFailure(res.status, text);
       throw new Error(`LLM HTTP ${res.status}: ${text.slice(0, 200)}`);
     }
     const reader = res.body.getReader();
@@ -134,12 +154,19 @@ export async function streamChatCompletion(
         if (cc) { content += cc; opts.onDelta?.({ type: 'content', delta: cc }); }
       }
     }
+    recordLlmSuccess(usage);
     return { content, reasoning, model, latencyMs: Date.now() - started, usage };
   } catch (e: any) {
     if (ctl.signal.aborted && opts.signal?.aborted) {
       return { content, reasoning, model, latencyMs: Date.now() - started, usage, aborted: true };
     }
-    if (ctl.signal.aborted) throw new Error(`LLM 流式调用超时（${timeoutMs}ms）`);
+    if (ctl.signal.aborted) {
+      recordLlmFailure(null, `LLM 流式调用超时（${timeoutMs}ms）`);
+      throw new Error(`LLM 流式调用超时（${timeoutMs}ms）`);
+    }
+    const msg = String(e?.message || '');
+    // HTTP 状态错误已在上方记录，避免重复；其余网络/解析异常补记一次
+    if (!msg.startsWith('LLM HTTP')) recordLlmFailure(null, msg || String(e));
     throw e;
   } finally {
     clearTimeout(timer);

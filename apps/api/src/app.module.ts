@@ -2,6 +2,7 @@ import { Module, Controller, Post, Get, Body, Inject } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppDataSource } from './data-source';
+import { getLlmStatus } from './modules/insights/llm-status';
 import { ENTITIES, LedgerRun, TradeDay } from './entities';
 import { seed } from './seed';
 import { ReviewModule, ReviewService } from './modules/review/review.controller';
@@ -46,6 +47,9 @@ export class RunController {
     await this.runs.save(run);
     return { runId: run.id, status: 'done', summary };
   }
+
+  @Get('llm/status')
+  llmStatus() { return getLlmStatus(); }
 
   @Post('sessions')
   async saveSession(@Body() body: { startedAt: string; finishedAt: string; events: any[] }) {

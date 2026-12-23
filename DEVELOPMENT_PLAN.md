@@ -457,3 +457,10 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 用户反馈「点删除一条却全部消失」，实测后端按 id 精确删除正常、前端传 id 也正常，但仍加固：后端 `removeSession` 增加 `Number.isInteger(id) && id > 0` 校验，异常 id 返回 400「无效的会话 ID」，杜绝误删。
 - 前端每次删除改为先弹自定义确认 Modal：`是否确认删除此对话？此操作不可恢复！` + 会话名 + 「今日不再提示」勾选框 + 「取消 / 确认删除」按钮；`askRemove` 做 `e.stopPropagation()` 并校验 id 为数字，确保点哪条删哪条；勾选「今日不再提示」后按本地日期写入 `localStorage.chat_del_notip_date`，当天再删直接执行、跨天失效。
 - 实测：弹窗文案/勾选框/按钮齐全，取消不改数据，确认只删被点那条；勾选后第二次删除直接生效不弹窗；截图 `output/chat-del-modal.png`。
+
+### 补充（LLM 额度 / 429 监控提醒）
+- 背景：百炼 OpenAI 兼容接口只返回每次调用的 `usage`，不暴露账户余额；按用户选择「仅本对话定时提醒」+「以 429/额度不足为硬信号」，不改网站界面。
+- 新增 `modules/insights/llm-status.ts`：本地文件 `output/llm-status.json` 持久化调用次数、累计 token、429 次数、`quotaExhausted`、`lastQuotaError`；`isQuotaError()` 识别 HTTP 429 及 `Throttling.AllocationQuota`/`InsufficientBalance`/`额度`/`余额` 等错误码；`recordLlmSuccess/recordLlmFailure/resetLlmStatus`。
+- `modules/insights/llm.ts` 的 `chatCompletion` 与 `streamChatCompletion` 统一接入成功/失败记录（覆盖晨报、研报研判、风险解读、信号点评、AI 对话全部路径）；`app.module.ts` 新增 `GET /api/llm/status` 只读接口；`.gitignore` 忽略状态文件。
+- 创建 WorkBuddy 定时任务「LLM 额度/429 监控提醒」（`FREQ=HOURLY;INTERVAL=1`，每小时为定时任务最细粒度）：直接读状态文件（不依赖后端进程在线），`quotaExhausted` 时在当前对话醒目提醒换模型/充值，正常时一行简报。
+- 实测：429/额度错误码识别 5 组用例全 PASS，token 累计与状态文件/接口一致，重置生效；已重置为干净状态。
