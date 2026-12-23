@@ -24,12 +24,12 @@ import { message, Modal } from 'antd';
 const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
 
 const NAV = [
+  { id: 'chat', name: 'AI 对话', cnt: '', note: '引用资讯与页面问答' },
   { id: 'intelligence', name: '情报工作台', cnt: '', note: '实时资讯 · 命中提醒' },
   { id: 'mining', name: '资讯深挖', cnt: '', note: '热度 · 因子 · 事件链' },
   { id: 'quality', name: '数据质量', cnt: '', note: '三层去重 · 源健康 · 三态' },
   { id: 'report', name: '数字溯源研报', cnt: '', note: '每个数字可溯源' },
   { id: 'signals', name: '自定义信号', cnt: '', note: '规则配置 · 命中验证' },
-  { id: 'chat', name: 'AI 对话', cnt: '', note: '引用资讯与页面问答' },
   { id: 'premarket', name: '盘前态势组', cnt: '3' },
   { id: 'overview', name: '复盘归因组', cnt: '7' },
   { id: 'factors', name: '因子挖掘组', cnt: '1' },
@@ -85,7 +85,7 @@ function Chrome(p: ChromeProps) {
 function Shell() {
   const nav = useNavigate();
   const loc = useLocation();
-  const current = loc.pathname.replace('/', '') || 'intelligence';
+  const current = loc.pathname.replace('/', '') || 'chat';
   const [agents, setAgents] = useState<any[]>([]);
   const [days, setDays] = useState<any[]>([]);
   const [sourceCount, setSourceCount] = useState<number>(0);
@@ -194,7 +194,7 @@ function Shell() {
     case 'risk': page = <Simple kind="risk" go={go} />; break;
     case 'company': page = <Simple kind="company" />; break;
     case 'chain': page = <Simple kind="chain" />; break;
-    default: page = <Intelligence go={go} />;
+    default: page = <Chat />;
   }
 
   return <div className="app-shell">

@@ -438,3 +438,6 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 入口接入：侧栏新增「AI 对话」；今日注意力「问 AI 解读 →」；溯源研报/风险雷达/自定义信号面板的「追问 AI →」。
 - 新增依赖：`react-markdown`、`remark-gfm`（前端）。截图：`output/chat-empty.png`、`output/chat-signals-answer.png`（表格渲染+引用）、`output/chat-ref-picker.png`、`output/report-ai-panel.png`、`output/signals-ai-panel.png`、`output/mining-risk-ai.png`，均布局正常。
 - 构建：api、web 均 `build` 通过；状态：完成。
+
+### 补充（首页调整）
+- 按用户要求把「AI 对话」设为站点首页：访问根路径（`/`）直接进入对话页，未知路由也回落到对话页；左侧边栏「AI 对话」移到第一位。截图 `output/home-chat.png`。
