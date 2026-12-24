@@ -538,3 +538,18 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
   - **稳定可用**：`stock_lhb_detail_em` 龙虎榜(234行)、`stock_zt_pool_em` 涨停池(32行)、`stock_zt_pool_previous_em` 昨涨停(31行)、`stock_zt_pool_zbgc_em` 炸板池(18行)、`stock_hsgt_fund_flow_summary_em` 北向资金(4行)、`stock_margin_sse` 融资融券(7行)、`stock_news_global_cls` 财联社全球快讯(20行)。
   - **受限**：东财 push2 系列（`stock_zh_a_spot_em`、`stock_fund_flow_*_em`、`stock_board_*_spot_em`）触发 `Push2RateLimitError`（当前 IP 被东财临时限流，与项目现有东财源共用 IP）。
 - 结论：akshare 可补龙虎榜/北向资金/融资融券/财联社快讯等当前无的维度，但需额外 Python 常驻桥接进程；按用户「先做可行性验证」选择，暂不接入，待用户决定接入哪些指标。临时探测脚本已清理。
+
+## 27. 补「资金流向」模块（2026-12-24 下午）
+
+用户问「你觉得补什么东西最好？按你的建议做就好」。判断：市场八宫格已覆盖指数/广度/成交额/封板率/跌停/连板/两融/估值/情绪温度，唯独缺「钱往哪流」这一 A 股复盘核心维度；而今日 akshare 可行性验证已确认同花顺资金流、龙虎榜稳定可用。故补资金流向，与「题材热度榜」形成「资讯热度 vs 真金白银」交叉验证。
+
+### 实现
+- `apps/api/scripts/akshare_capital.py`：按需 Python 脚本，输出 JSON 到 stdout，屏蔽 tqdm 进度条污染；取同花顺行业资金流（90 行业，净额 TOP8 / 垫底 6）、概念资金流（387 概念，净额 TOP8）、东财龙虎榜近 7 日净买额 TOP10（含解读/上榜原因）；pandas 日期列 `上榜日` 先 `astype(str).str.slice(0,10)` 格式化，修复 `to_json` 转 epoch 毫秒的坑。
+- `apps/api/src/modules/market/market.service.ts`：新增 `getCapitalFlow(force)`，用 `execFile(PYTHON_BIN || 'python', [script])` 按需执行（30s 超时，4MB buffer），内存缓存 5 分钟，`generator:'akshare'`；`MarketController` 新增 `GET /api/market/capital-flow` 与 `/refresh`。无常驻 Python 进程、不调用 LLM、零 token。
+- `apps/web/src/api/index.ts`：`market.capitalFlow(refresh)`。
+- `apps/web/src/pages/Sentiment.tsx`：新增 `CapitalFlow` 面板（行业/概念资金净流入双列 + 龙虎榜表格），**默认不自动请求**，点「✦ 加载资金流向」才调用，有数据后「刷新资金数据」；`styles.css` 新增 `.capflow-grid` / `.capflow-row` 等样式。红涨绿跌（净流入红/流出绿）。
+
+### 验证
+- 脚本实测：industry 90 / concept 387 / lhb 431 行，errors 空，耗时合计 <2s；龙虎榜日期正确输出 `2026-12-21` 等。
+- `GET /api/market/capital-flow` 返回结构化数据；CDP 验证打开 `#/sentiment` 页面 `capital-flow` 请求 0 次，点击「✦ 加载资金流向」后 1 次、渲染 16 行 + 龙虎榜表格，截图 `output/capital-flow.png` 布局对齐、日期正常。
+- api / web 均 build 通过。

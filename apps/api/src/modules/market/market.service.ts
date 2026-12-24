@@ -1,4 +1,6 @@
 import { Controller, Get, Injectable, Module } from '@nestjs/common';
+import { execFile } from 'child_process';
+import * as path from 'path';
 
 /**
  * 市场状态八宫格（借鉴 Vibe-Research 的市场状态板）
@@ -68,11 +70,32 @@ function fmtYi(yuan: number, digits = 1): string {
 @Injectable()
 export class MarketService {
   private cache: { at: number; data: any } | null = null;
+  private capitalCache: { at: number; data: any } | null = null;
 
   async getState(force = false) {
     if (!force && this.cache && Date.now() - this.cache.at < CACHE_TTL) return this.cache.data;
     const data = await this.build();
     this.cache = { at: Date.now(), data };
+    return data;
+  }
+
+  /** 资金流向：按需调用 akshare 脚本（点按钮才跑，纯公开数据、零 LLM/零 token），内存缓存 5 分钟 */
+  async getCapitalFlow(force = false) {
+    if (!force && this.capitalCache && Date.now() - this.capitalCache.at < 5 * 60 * 1000) return this.capitalCache.data;
+    const script = path.join(process.cwd(), 'apps', 'api', 'scripts', 'akshare_capital.py');
+    const py = process.env.PYTHON_BIN || 'python';
+    const data: any = await new Promise((resolve, reject) => {
+      execFile(py, [script], { timeout: 30000, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (err, stdout, stderr) => {
+        if (err) return reject(new Error(`资金数据脚本失败：${(err as any).message || err}${stderr ? ' · ' + String(stderr).slice(0, 160) : ''}`));
+        try {
+          const parsed = JSON.parse((stdout || '').trim());
+          resolve({ ...parsed, generator: 'akshare', cached: false, generatedAt: new Date().toISOString() });
+        } catch {
+          reject(new Error('资金数据脚本返回格式异常'));
+        }
+      });
+    });
+    this.capitalCache = { at: Date.now(), data };
     return data;
   }
 
@@ -418,6 +441,12 @@ export class MarketController {
 
   @Get('state/refresh')
   refresh() { return this.svc.getState(true); }
+
+  @Get('capital-flow')
+  capitalFlow() { return this.svc.getCapitalFlow(); }
+
+  @Get('capital-flow/refresh')
+  capitalFlowRefresh() { return this.svc.getCapitalFlow(true); }
 }
 
 @Module({

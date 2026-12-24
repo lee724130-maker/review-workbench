@@ -98,6 +98,7 @@ export const signals = {
 export const market = {
   state: () => api('/market/state'),
   refresh: () => api('/market/state/refresh'),
+  capitalFlow: (refresh = false) => api(`/market/capital-flow${refresh ? '/refresh' : ''}`),
 };
 
 export const insights = {
