@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Modal, Input, Select, Checkbox, message } from 'antd';
-import { chat, streamChat, ChatRef } from '../api';
+import { api, chat, streamChat, ChatRef } from '../api';
 
 type Citation = { ref: number; title: string; source?: string; url?: string; publishedAt?: string };
 type Msg = {
@@ -199,6 +199,7 @@ export default function Chat() {
   // 用户是否贴着底部：向上滚动后暂停自动跟随，流式生成时也能自由回看历史
   const stickBottom = useRef(true);
   const [showJump, setShowJump] = useState(false);
+  const [modelName, setModelName] = useState('AI 模型');
 
   const refreshSessions = useCallback(() => {
     chat.sessions().then((list: any) => setSessions(Array.isArray(list) ? list : [])).catch(() => {});
@@ -206,6 +207,7 @@ export default function Chat() {
 
   useEffect(() => {
     refreshSessions();
+    api('/llm/status').then((s: any) => { if (s?.model) setModelName(s.model); }).catch(() => {});
     chat.refOptions().then((o: any) => {
       setRefOpts(o || { topics: [], news: [], pages: [] });
       setReportTopic(o?.topics?.[0]?.name || '');
@@ -466,7 +468,7 @@ export default function Chat() {
         <button className="chat-tool" onClick={() => setPickerOpen(true)} title="引用工作台资料">
           <IconPaperclip /> 引用资料{refs.length ? ` · ${refs.length}` : ''}
         </button>
-        <span className="chat-pill on" title="qwen4-max 为推理模型，回答前会先进行深度思考，可在回答中展开查看思考过程">
+        <span className="chat-pill on" title={`${modelName} 回答前可能先进行思考，可在回答中展开查看思考过程`}>
           <IconThink /> 深度思考
         </span>
         <span className="chat-composer-hint">Enter 发送 · Shift+Enter 换行</span>
@@ -514,13 +516,13 @@ export default function Chat() {
               </button>
             ))}
           </div>
-          <div className="chat-foot-note">qwen4-max · 回答会标注引用编号 [n]，点击可跳转原文 · 内容不构成投资建议</div>
+          <div className="chat-foot-note">{modelName} · 回答会标注引用编号 [n]，点击可跳转原文 · 内容不构成投资建议</div>
         </div>
       ) : (
         <>
           <div className="chat-topbar">
             <div className="chat-topbar-title">{activeSession?.title || messages.find(m => m.role === 'user')?.content?.slice(0, 28) || '新对话'}</div>
-            <span className="chat-topbar-model">qwen4-max</span>
+            <span className="chat-topbar-model">{modelName}</span>
             <span style={{ flex: 1 }} />
             <button className="btn" onClick={newChat}><IconPlus /> 新对话</button>
           </div>

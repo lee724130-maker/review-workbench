@@ -49,7 +49,7 @@ export class RunController {
   }
 
   @Get('llm/status')
-  llmStatus() { return getLlmStatus(); }
+  llmStatus() { return { ...getLlmStatus(), model: process.env.LLM_MODEL || '', baseUrl: process.env.LLM_BASE_URL || '' }; }
 
   @Post('sessions')
   async saveSession(@Body() body: { startedAt: string; finishedAt: string; events: any[] }) {

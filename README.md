@@ -187,11 +187,11 @@ API：`GET /api/market/state`（缓存）、`GET /api/market/state/refresh`（�
 
 API：`GET /api/signals`、`GET /api/signals/evaluate`、`POST /api/signals/test`、`POST /api/signals`、`POST /api/signals/:id/toggle`、`POST /api/signals/:id/remove`。
 
-## 晨报接入 LLM（阿里云百炼）
+## 晨报接入 LLM（Agnes 国际站，OpenAI 兼容）
 
-`GET /api/insights/daily-brief` 默认调用阿里云百炼 OpenAI 兼容接口（模型 `qwen4-max`）生成盘前晨报，未配置或调用失败时自动降级为规则版。
+`GET /api/insights/daily-brief` 默认调用 OpenAI 兼容接口（当前为 Agnes 国际站模型 `agnes-3.0-flash`，显示名 Agnes 3.0 Flash）生成盘前晨报，未配置或调用失败时自动降级为规则版。
 
-- 环境变量（根 `.env`，已 gitignore，不入库）：`LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1`、`LLM_API_KEY`、`LLM_MODEL=qwen4-max`。
+- 环境变量（根 `.env`，已 gitignore，不入库）：`LLM_BASE_URL=https://apihub.agnes-ai.com/v1`、`LLM_API_KEY`、`LLM_MODEL=agnes-3.0-flash`；可选 `LLM_PROXY`（如 `http://127.0.0.1:7890`，国际站在部分网络环境需代理，后端用 undici `ProxyAgent` 走代理；服务器可直连时留空即可）。
 - 引用清单仍由检索层独立产出；模型正文中的 `[n]` 会校验，引用清单里不存在的编号会被剔除，避免编造出处。
 - 返回字段：`generator`（`llm` / `rule`）、`model`、`llm:{model,latencyMs,usage,fallbackReason?}`、`cached`；LLM 版缓存 10 分钟，`?refresh=1` 强制重新生成。
 - 页面：资讯深挖 → ⑤ 盘前简报，头部显示 LLM 标识与耗时，`[n]` 角标可点击查看引用原文，支持「重新生成」。
@@ -229,7 +229,7 @@ node apps/mcp/smoke-test.mjs # 冒烟测试（需后端已启动）
 `http://127.0.0.1:5174/`（即 `#/chat`）是站点**首页**，也是内置的 AI 对话页（DeepSeek 风格）：左侧历史会话，右侧居中问候 + 大输入框；提问时可以「引用资料」，让模型基于工作台里的真实数据回答并按你要求的格式整理。左侧边栏第一项为「AI 对话」，其余页面从侧栏切换。点击浏览器风格顶栏左上角的三横线按钮可折叠侧栏：折叠后不是完全隐藏，而是收为一条 60px 的图标窄栏，每个导航项只保留放大后的图标（悬停有名称提示，点击红色 logo 可展开），收起与图标放大均带过渡动画。
 
 - **引用资料**（输入框左下角「引用资料」）：单条资讯（可搜索）、题材（近 30 天命中资讯与来源）、工作台页面/快照（市场状态八宫格、每日晨报、题材热度榜、风险雷达、自定义信号、情报工作台最新资讯、指定题材的溯源研报）。
-- **流式回答**：SSE 逐字输出；qwen4-max 的思考过程单独展示为可折叠的「已深度思考（用时 x 秒）」块，正文输出后自动收起，可手动展开。
+- **流式回答**：SSE 逐字输出；模型返回 `reasoning_content` 时，思考过程单独展示为可折叠的「已深度思考（用时 x 秒）」块，正文输出后自动收起，可手动展开。页面显示的模型名从 `GET /api/llm/status` 动态读取，换模型无需改前端。
 - **引用可溯源**：引用清单由后端检索层统一编号 `[1..N]`，模型正文中的 `[n]` 可点击跳转原文；不在清单内的编号会被剔除；每条回答下方附参考资料列表。
 - **会话持久化**：会话与消息（含思考过程、引用清单）落库 `chat_sessions` / `chat_messages`，刷新或换设备可回看；支持新建、切换、删除会话。
 - **其他页面入口**：今日注意力「问 AI 解读 →」、溯源研报「就这份研报追问 AI →」、风险雷达「就风险追问 AI →」、自定义信号「就信号追问 AI →」，会带着对应资料跳到对话页；也支持 `#/chat?ref=market&q=问题` 直接预填并提问。
@@ -247,9 +247,9 @@ API：`POST /api/chat/stream`（SSE：`meta` / `reasoning` / `content` / `done` 
 
 ## LLM 额度 / 429 监控
 
-全站 LLM 调用（晨报、AI 对话、研报研判、风险解读、信号点评）统一记录成功/失败与 token 消耗到 `output/llm-status.json`（不入库）。百炼 OpenAI 兼容接口不暴露账户余额，因此以 HTTP 429 或额度耗尽类错误码（`Throttling.AllocationQuota`、`InsufficientBalance` 等）作为额度不足的硬信号；一旦触发，`quotaExhausted` 置为 `true` 并记录错误码与时间，此时应更换模型或充值。
+全站 LLM 调用（晨报、AI 对话、研报研判、风险解读、信号点评）统一记录成功/失败与 token 消耗到 `output/llm-status.json`（不入库）。OpenAI 兼容接口不暴露账户余额，因此以 HTTP 429 或额度耗尽类错误码（`insufficient_quota`、`InsufficientBalance`、`AllocationQuota` 等）作为额度不足的硬信号；一旦触发，`quotaExhausted` 置为 `true` 并记录错误码与时间，此时应更换模型或充值。
 
-状态查询：`GET /api/llm/status`（返回 `calls` / `totalTokens` / `quotaErrors` / `quotaExhausted` / `lastQuotaError`）。不设定时轮询任务，在触发 429 时人工检查并提醒即可。
+状态查询：`GET /api/llm/status`（返回 `calls` / `totalTokens` / `quotaErrors` / `quotaExhausted` / `lastQuotaError`，以及当前 `model` / `baseUrl`）。不设定时轮询任务，在触发 429 时人工检查并提醒即可。
 
 **站内即时 429 提示条**：前端 `components/QuotaBanner.tsx` 每 8 秒只读一次 `/api/llm/status`（仅读本地状态文件，零模型调用、零 token），一旦 `quotaExhausted` 变为 `true` 即在页面顶部弹出醒目提醒条，显示错误码、时间与累计用量，提示更换模型/充值；支持「重新检测」「本次关闭」「今日不再提示」，新发生 429 时会再次提醒。对话流式结束也会立即触发一次状态刷新。
 

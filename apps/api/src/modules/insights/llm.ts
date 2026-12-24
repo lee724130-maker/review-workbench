@@ -1,10 +1,25 @@
 /**
- * LLM 调用封装（阿里云百炼 OpenAI 兼容接口）
- * 凭证从环境变量读取：LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
+ * LLM 调用封装（OpenAI 兼容接口，当前接入 Agnes 国际站 agnes-3.0-flash）
+ * 凭证从环境变量读取：LLM_BASE_URL / LLM_API_KEY / LLM_MODEL；可选 LLM_PROXY（如 http://127.0.0.1:7890）
  * 未配置时返回 null，由调用方降级到规则版，不影响主流程。
  * 每次调用的成功/失败与额度错误会记录到 llm-status.ts，供定时任务检查告警。
  */
+import { ProxyAgent, fetch as undiciFetch } from 'undici';
 import { recordLlmSuccess, recordLlmFailure } from './llm-status';
+
+let _proxyAgent: ProxyAgent | null = null;
+let _proxyUrl = '';
+
+/** 按 LLM_PROXY 决定是否走代理（国际站模型在部分网络环境下需代理）；未配置时直连 */
+function llmFetch(url: string, init: any): Promise<any> {
+  const proxy = (process.env.LLM_PROXY || '').trim();
+  if (!proxy) return fetch(url, init);
+  if (!_proxyAgent || _proxyUrl !== proxy) {
+    _proxyAgent = new ProxyAgent(proxy);
+    _proxyUrl = proxy;
+  }
+  return undiciFetch(url, { ...init, dispatcher: _proxyAgent }) as any;
+}
 
 export type LlmConfig = { baseUrl: string; apiKey: string; model: string };
 
@@ -28,7 +43,7 @@ export async function chatCompletion(
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   const started = Date.now();
   try {
-    const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    const res = await llmFetch(`${cfg.baseUrl}/chat/completions`, {
       method: 'POST',
       signal: ctl.signal,
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
@@ -80,7 +95,7 @@ export type StreamResult = {
 
 /**
  * 流式调用（SSE）：边收边通过 onDelta 回调推送 reasoning / content 增量。
- * qwen4-max 为推理模型，delta 里可能同时有 reasoning_content 与 content；两者都转发，由前端决定是否展示思考过程。
+ * 推理型模型的 delta 里可能同时有 reasoning_content 与 content；两者都转发，由前端决定是否展示思考过程。
  */
 export async function streamChatCompletion(
   cfg: LlmConfig,
@@ -107,7 +122,7 @@ export async function streamChatCompletion(
   let model = cfg.model;
   let usage: any = undefined;
   try {
-    const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    const res = await llmFetch(`${cfg.baseUrl}/chat/completions`, {
       method: 'POST',
       signal: ctl.signal,
       headers: {

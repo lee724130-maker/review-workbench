@@ -612,3 +612,23 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - `npm run build -w apps/web` 通过（CSS 96.67 kB / gzip 18.74 kB，JS 1,012 kB / gzip 326 kB）。
 - CDP 回归（20 路由 + 资金流点击 + 深挖 7 标签 + 侧栏折叠）：控制台错误 0、接口失败 0、自动 LLM 请求 0；额度条全站高度 40px；按钮门控齐全；深挖 7 标签切换正常；资金流点击后渲染 18 行 + 龙虎榜 10 行；侧栏折叠正常；二级页面侧栏父级高亮生效。
 - 逐页截图核对：overview / intelligence / mining / sentiment / quality / report / attention / signals / premarket / ledger / chat / themes / overseas / risk / agents 布局整齐，无溢出、无错位、无重叠。临时回归与截图脚本已清理。
+
+## 30. LLM 切换为 Agnes 国际站 agnes-3.0-flash（2026-12-24 晚）
+
+用户反馈「原模型太烧 tokens」，提供 Agnes 国际站 key 与模型名「Agnes 3.0 Flash」，要求切换到新模型。
+
+### 接入
+- 探测：`GET https://apihub.agnes-ai.com/v1/models` 确认模型 ID 为 `agnes-3.0-flash`（列表同时含 agnes-3.0-pro / 2.5 系列 / 图像视频模型）；国际站域名需经本地代理 `127.0.0.1:7890` 访问（沙箱默认代理对国际站返回 502，直连超时）。
+- 根 `.env`：`LLM_BASE_URL=https://apihub.agnes-ai.com/v1`、`LLM_API_KEY=<新 key>`、`LLM_MODEL=agnes-3.0-flash`、`LLM_PROXY=http://127.0.0.1:7890`；旧百炼配置注释保留备查；删除 `output/llm-status.json` 清除历史额度耗尽状态。`.env` 已 gitignore，key 不入库。
+- 后端 `llm.ts`：新增 `llmFetch()`，按 `LLM_PROXY` 用 undici `ProxyAgent` 走代理（`apps/api` 新增依赖 `undici@^6`），未配置时直连；`chatCompletion` 与 `streamChatCompletion` 统一走它，其余逻辑不变。
+- `GET /api/llm/status` 追加 `model` / `baseUrl` 字段；`Chat.tsx` 的模型名不再硬编码 qwen4-max，改为挂载时读取该接口动态显示（顶部模型标签、输入框底部说明、深度思考 pill 提示）；`QuotaBanner` 文案由「阿里云百炼」改为「模型服务商控制台」。
+- 同步更新 README（LLM 环境变量、模型说明、额度监控）与代码注释。
+
+### 验证（真实调用，共 5 次，0 失败）
+- `daily-brief?refresh=1` → 200，`generator=llm`；`topic-ai?topic=AI 与大模型&refresh=1` → 200，`generator=llm`；`risk-ai?refresh=1` → 200，`generator=llm`；`signals/ai-summary?refresh=1` → 200，`generator=llm`；`POST /api/chat/stream` → SSE 正常（meta → content×27 → done），`model=agnes-3.0-flash`，耗时 1.07s。
+- `/api/llm/status`：`calls:5, totalTokens:27394, quotaErrors:0, quotaExhausted:false, model:"agnes-3.0-flash"`；测试创建的对话会话已删除，未污染 `chat_sessions`。
+- api / web 构建均通过。
+
+### 注意
+- 开发机访问国际站依赖 `LLM_PROXY`；部署到服务器时若可直连国际站，删掉 `.env` 的 `LLM_PROXY` 即可，若服务器同样受限需在服务器提供代理地址。
+- 单次调用 prompt tokens 偏高（约 4k–8k/次，主要来自系统提示 + 引用资料），如需进一步省 token 可后续精简系统提示与注入的事实条数。

@@ -224,7 +224,7 @@ export class InsightsService {
     return { date: date || 'latest', buckets, generatedAt: new Date().toISOString() };
   }
 
-  /** 盘前简报 v3：LLM 晨报（阿里云百炼 OpenAI 兼容接口）+ 独立引用清单
+  /** 盘前简报 v3：LLM 晨报（OpenAI 兼容接口）+ 独立引用清单
    *  引用清单由检索层独立产出、与晨报并排展示，不依赖 LLM 自觉加引用；
    *  LLM 正文输出后校验 [n] 编号，剔除引用清单里不存在的编号，避免"编造出处"；
    *  未配置凭证 / 调用失败 / 返回空正文时自动降级为规则版，主流程不受影响。

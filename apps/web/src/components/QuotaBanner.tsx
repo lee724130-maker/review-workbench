@@ -63,7 +63,7 @@ export default function QuotaBanner() {
 
   const err = status.lastQuotaError;
   const when = err?.at ? new Date(err.at).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-  const detail = `共 ${status.quotaErrors} 次额度错误${err?.code ? ` · 错误码 ${err.code}` : ''}${when ? ` · 最近 ${when}` : ''} · 累计用量 ${status.totalTokens.toLocaleString()} tokens。请前往阿里云百炼更换模型或充值；充值完成可点「重新检测」清除提醒。`;
+  const detail = `共 ${status.quotaErrors} 次额度错误${err?.code ? ` · 错误码 ${err.code}` : ''}${when ? ` · 最近 ${when}` : ''} · 累计用量 ${status.totalTokens.toLocaleString()} tokens。请前往模型服务商控制台检查余额/额度或更换模型；恢复后可点「重新检测」清除提醒。`;
 
   return <div className="quota-banner" role="alert">
     <span className="quota-icon">⚠</span>
