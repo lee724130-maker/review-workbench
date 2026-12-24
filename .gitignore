@@ -16,3 +16,6 @@ output/llm-status.json
 
 # 本地工具链（Node 26 便携版 + RSSHub 源码与依赖，仅本地开发用）
 .tools/
+
+# 样式巡检产物（截图/报告，运行时生成，不入库；脚本 scripts/ui-audit.mjs 入库）
+ui-audit/

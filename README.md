@@ -254,3 +254,11 @@ API：`POST /api/chat/stream`（SSE：`meta` / `reasoning` / `content` / `done` 
 **站内即时 429 提示条**：前端 `components/QuotaBanner.tsx` 每 8 秒只读一次 `/api/llm/status`（仅读本地状态文件，零模型调用、零 token），一旦 `quotaExhausted` 变为 `true` 即在页面顶部弹出醒目提醒条，显示错误码、时间与累计用量，提示更换模型/充值；支持「重新检测」「本次关闭」「今日不再提示」，新发生 429 时会再次提醒。对话流式结束也会立即触发一次状态刷新。
 
 **AI 结果持久化缓存 + 零自动调用**：晨报、风险解读、题材研判、信号点评四处的生成结果落库 `ai_cache` 表（无 TTL，进程重启不丢失）。全站所有 LLM 入口（含资讯深挖 ⑤ 盘前简报 / ⑦ 风险雷达、盘前态势组、数字溯源研报、自定义信号）均已改为「按钮触发」：未点击「✦ 生成 AI 解读」绝不会调用模型、不扣 token；点击后优先命中持久化缓存，只有再点「重新生成」（`refresh=1`）才会真正请求模型并扣 token。AI 对话页仅在用户主动发送消息（或点其它页面的「问 AI 解读 →」预填提问）时调用模型。
+
+## 质量检查脚本（下次开工前置检查）
+
+改动项目之前先跑这两套检查，问题修完再动工（均为纯本地计算，默认不消耗 LLM token）：
+
+- **全量回归**：`npm run regress`（`node scripts/regress.mjs`）——检查 MySQL 3306 / RSSHub 1200 / API 3001 / Web 5174 在线、39 个只读接口全部 200 且为 JSON、MCP 冒烟 9 项、关键数据表可读、LLM 额度状态；默认跳过所有 AI 入口，加 `--with-llm` 才会实测 4 个 AI 入口（消耗 token）。
+- **样式巡检**：`npm run audit:ui`（`node scripts/ui-audit.mjs`）——按《前端样式合作巡检方案》用 playwright-core + 系统 Chrome 无头渲染 20 个页面 × 1440/1024/430 三档宽度，检查横向溢出、元素越界、文字截断、侧栏遮挡、可点击区域、WCAG AA 对比度（渐变背景跳过）、运行时报错、空视图，产出 `ui-audit/ui-audit-report.md`（问题清单 + 截图表）与 `ui-audit/shots/*.png`；修完问题后跑 `node scripts/ui-audit.mjs --baseline` 存基线，之后巡检会自动标记 `new / same / changed`。产物目录 `ui-audit/` 已 gitignore。
+- 巡检前需保证后端 3001 在线（否则页面无数据），脚本会自动拉起前端；只读巡检不点击任何 AI 按钮，不会触发模型调用。

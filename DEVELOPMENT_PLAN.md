@@ -632,3 +632,11 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 ### 注意
 - 开发机访问国际站依赖 `LLM_PROXY`；部署到服务器时若可直连国际站，删掉 `.env` 的 `LLM_PROXY` 即可，若服务器同样受限需在服务器提供代理地址。
 - 单次调用 prompt tokens 偏高（约 4k–8k/次，主要来自系统提示 + 引用资料），如需进一步省 token 可后续精简系统提示与注入的事实条数。
+
+## 31. 收尾与下次开工前置流程（2026-12-24 晚）
+
+用户明确要求：下次正式动工前，必须先做两件事，问题修完再动工：
+1. **全量回归**：新增 `scripts/regress.mjs`（`npm run regress`）——服务端口（MySQL/RSSHub/API/Web）→ 39 个只读接口（全部 200 且 JSON）→ MCP 冒烟 9 项 → 关键数据表行数（mysql2 只读）→ `/api/llm/status` 额度状态；**默认不含任何 LLM 入口，零 token**，加 `--with-llm` 才实测 4 个非流式 AI 入口。试跑结果：46 PASS / 0 FAIL（news_feed=3765、source_health=24、ai_cache=4、chat_sessions=2、chat_messages=6、signals=3、watchlist=7、alerts=268、trade_days=3；LLM model=agnes-3.0-flash calls=17 tokens=96614 quotaErrors=0）。
+2. **样式巡检**：按《D:/前端工具/前端样式合作巡检方案.md》落地 `scripts/ui-audit.mjs`（`npm run audit:ui`）——playwright-core + 系统 Chrome 无头渲染 20 个页面 × 1440/1024/430 三档宽度，逐页 `#/<route>` 切换（不依赖侧栏点击）；检查横向溢出、元素越界、文字截断、侧栏遮挡（`.sidebar` vs `.stage`）、可点击区域 <24px、WCAG AA 对比度（渐变背景跳过）、运行时报错（过滤 favicon）、空视图（`.stage-inner`）；截图 + `ui-audit/ui-audit-report.md`，支持 `--baseline` 基线 diff 与 `--views/--widths` 局部巡检。只读巡检不点击 AI 按钮、不触发 LLM；后端 3001 需在线，前端不在线时自动拉起。冒烟跑 `--views chat,mining --widths 1440` 正常出报告（已发现 `.ni` 侧栏图标对比度 12 条 warn，留待下次巡检后统一修）。
+- `.gitignore` 增加 `ui-audit/`；根 `package.json` 增加 `regress`、`audit:ui` 脚本；README 增加「质量检查脚本」章节；新增 `.workbuddy-ai/memory/MEMORY.md` 固化下次开工前置流程。
+- 今日收尾状态：git 已提交推送至 `707e9be`（本轮脚本与文档另提交），服务四端口在线，临时脚本/截图已清理，`dev-up.bat` 仍未验证未提交。

@@ -11,7 +11,9 @@
     "dev": "npm run dev -w apps/api & npm run dev -w apps/web",
     "start:api": "npm run start:dev -w apps/api",
     "start:web": "npm run dev -w apps/web",
-    "build": "npm run build -w apps/api && npm run build -w apps/web"
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "regress": "node scripts/regress.mjs",
+    "audit:ui": "node scripts/ui-audit.mjs"
   },
   "dependencies": {
     "react-markdown": "^10.1.0",
