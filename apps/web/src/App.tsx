@@ -16,6 +16,7 @@ import Quality from './pages/Quality';
 import Report from './pages/Report';
 import Signals from './pages/Signals';
 import Chat from './pages/Chat';
+import QuotaBanner from './components/QuotaBanner';
 import Simple from './pages/Simple';
 import SearchBox from './components/SearchBox';
 import { SITE_URL, SITE_HOST } from './config';
@@ -208,6 +209,7 @@ function Shell() {
         onShare={onShare} onGo={go}
         days={days} selectedDate={selectedDate} onSelectDate={onSelectDate}
       />
+      <QuotaBanner />
       <div className="app-body">
         <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
           <div className="brand">

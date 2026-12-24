@@ -34,7 +34,7 @@ export default function Simple({ kind, agents = [], go }: { kind: string; agents
   </>;
 
   if (kind === 'risk') return <>
-    <div className="vhead"><div className="crumb">实时资讯工作台 / <b>一键风险扫描</b></div><h1>一键风险扫描</h1><p>两层扫描：持仓侧的立案/监管/公告风险 + 资讯侧的负面信号雷达，后者来自 14 个平台的实时资讯。</p></div>
+    <div className="vhead"><div className="crumb">实时资讯工作台 / <b>一键风险扫描</b></div><h1>一键风险扫描</h1><p>两层扫描：持仓侧的立案/监管/公告风险 + 资讯侧的负面信号雷达，后者来自全平台实时资讯。</p></div>
     <div className="panel"><h2>持仓风险 · 扫描结果</h2><div className="cap">全市场逐只过一遍，命中项按严重度排序。</div>
       {risks.map(r => <div className="barrow" key={r.id} style={{ gridTemplateColumns: '40px 160px 1fr' }}>
         <span className="pct" style={{ color: `var(--${r.color})` }}>{r.level}</span><span className="lbl">{r.title}</span><span>{r.detail}</span>

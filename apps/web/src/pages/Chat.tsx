@@ -288,6 +288,8 @@ export default function Chat() {
       setStreaming(false);
       abortRef.current = null;
       refreshSessions();
+      // 立即刷新额度提醒条（只读本地状态，不调用模型）
+      window.dispatchEvent(new Event('llm-status-refresh'));
     }
   }, [sessionId, streaming, refreshSessions]);
 

@@ -44,6 +44,21 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 .rec.live i{width:8px;height:8px;border-radius:50%;background:var(--red);display:block;animation:pulse 1.2s infinite}
 .rec i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:block}
 .app-body{flex:1;display:flex;min-height:0}
+/* 站内即时 429 / 额度耗尽提醒条（只读 /api/llm/status，不调用模型） */
+.quota-banner{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:9px 18px;
+  background:linear-gradient(90deg,#fff1f1,#fdecec);border-bottom:1px solid #f3c4c6;
+  color:#8f1d24;font-size:12px;animation:quota-in .28s ease}
+@keyframes quota-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.quota-icon{font-size:17px;flex:0 0 auto;line-height:1}
+.quota-body{flex:1;min-width:0}
+.quota-title{font-weight:600;font-size:12.5px;color:#a51f27}
+.quota-detail{font-size:11px;color:#9c4a4f;line-height:1.5;margin-top:1px}
+.quota-actions{display:flex;gap:6px;flex:0 0 auto;flex-wrap:wrap}
+.quota-btn{border:1px solid #e6a8ab;background:#fff;color:#a51f27;border-radius:6px;
+  padding:4px 10px;font-size:11px;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}
+.quota-btn:hover{background:#fff8f8;border-color:#d5343c}
+.quota-btn.subtle{border-color:transparent;background:transparent;color:#9c4a4f}
+.quota-btn.subtle:hover{background:#fbe2e2}
 .sidebar{width:186px;flex:0 0 186px;border-right:1px solid var(--line);background:#fcfcfd;
   display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
   transition:width .3s cubic-bezier(.4,0,.2,1),flex-basis .3s cubic-bezier(.4,0,.2,1)}
@@ -259,6 +274,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 .source-head:hover{background:#eef0f4}
 .source-head b{color:var(--blue);font-weight:500;margin-left:4px}
 .source-list{padding:8px 10px 12px;background:var(--panel);max-height:300px;overflow-y:auto}
+.rsshub-status{display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:8px;border-radius:6px;
+  background:#f1f2f5;color:var(--muted);font-size:10.5px;border:1px dashed var(--line)}
+.rsshub-status.on{background:#eef7f1;border-color:#bfe3cd;color:#2c7a4f}
+.rsshub-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.rsshub-status.on .rsshub-dot{background:var(--green)}
+.rsshub-status b{color:#256b43;font-weight:600}
+.rsshub-off{color:var(--muted)}
+.rsshub-routes{margin-left:auto;font-size:9.5px;opacity:.85}
 .source-group{margin-bottom:10px}
 .source-group-title{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);padding:3px 2px 5px}
 .source-group-title i{width:5px;height:5px;border-radius:50%;display:block}

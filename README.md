@@ -89,21 +89,23 @@ VITE_SITE_URL=https://你的域名 npm run build
 
 ## 多源资讯平台
 
-情报工作台已接入 18 个平台，分三类：
+情报工作台已接入 24 个平台（18 个直连 + 6 个 RSSHub），分三类：
 
 - 国内财经：新浪财经、新浪·A股公司、新浪·市场动态、新浪科技、华尔街见闻、**东方财富·7×24**、**新浪财经·7×24**
 - 海外：CNBC、MarketWatch、Seeking Alpha、The Verge、Ars Technica、WIRED
 - 自媒体：少数派、InfoQ 中文、掘金、**微博热搜**、**B站热门**
+- RSSHub（本地实例）：财联社·电报、金十数据、36氪·快讯、第一财经、财新、雪球·热股
 
 新增平台只需在 `apps/api/src/modules/intelligence/sources.ts` 的 `SOURCES` 数组加一条配置
 （`sina` / `wallstreetcn` / `em724` / `sina724` / `weibo` / `bili` / `rss` / `atom` / `rsshub` 适配器）；前端会自动读取平台清单。
 左栏「来源平台」可逐个启停，资讯流顶部可按来源筛选；`?sources=1` 可直达展开平台面板。
 
-### RSSHub 扩源（适配预留）
+### RSSHub 扩源（本地实例已启用）
 
 已内置 `rsshub` 适配器与 6 条常用路由（财联社电报 / 金十数据 / 36氪快讯 / 第一财经 / 财新 / 雪球热股）。
-在根 `.env` 配置 `RSSHUB_BASE`（如 `http://127.0.0.1:1200` 或自建实例 `https://rsshub.example.com`）后重启后端即可自动启用；
-未配置时不加入源列表，不影响现有抓取。`GET /api/intel/rsshub` 查看配置状态与预置路由。
+本地开发已在 `.tools/rsshub-src` 用便携版 Node 26 部署 RSSHub 实例（`:1200`，内存缓存），根 `.env` 已配置 `RSSHUB_BASE=http://127.0.0.1:1200`，6 条路由全部抓取成功并入库。
+启动方式见 `DEVELOPMENT_PLAN.md` 第 27 节；生产环境可改为自建实例地址。
+未配置 `RSSHUB_BASE` 时不加入源列表，不影响现有抓取。`GET /api/intel/rsshub` 查看配置状态与预置路由，前端「来源平台」面板显示实例状态条。
 
 ## 说明
 
@@ -244,5 +246,7 @@ API：`POST /api/chat/stream`（SSE：`meta` / `reasoning` / `content` / `done` 
 全站 LLM 调用（晨报、AI 对话、研报研判、风险解读、信号点评）统一记录成功/失败与 token 消耗到 `output/llm-status.json`（不入库）。百炼 OpenAI 兼容接口不暴露账户余额，因此以 HTTP 429 或额度耗尽类错误码（`Throttling.AllocationQuota`、`InsufficientBalance` 等）作为额度不足的硬信号；一旦触发，`quotaExhausted` 置为 `true` 并记录错误码与时间，此时应更换模型或充值。
 
 状态查询：`GET /api/llm/status`（返回 `calls` / `totalTokens` / `quotaErrors` / `quotaExhausted` / `lastQuotaError`）。不设定时轮询任务，在触发 429 时人工检查并提醒即可。
+
+**站内即时 429 提示条**：前端 `components/QuotaBanner.tsx` 每 8 秒只读一次 `/api/llm/status`（仅读本地状态文件，零模型调用、零 token），一旦 `quotaExhausted` 变为 `true` 即在页面顶部弹出醒目提醒条，显示错误码、时间与累计用量，提示更换模型/充值；支持「重新检测」「本次关闭」「今日不再提示」，新发生 429 时会再次提醒。对话流式结束也会立即触发一次状态刷新。
 
 **AI 结果持久化缓存 + 零自动调用**：晨报、风险解读、题材研判、信号点评四处的生成结果落库 `ai_cache` 表（无 TTL，进程重启不丢失）。全站所有 LLM 入口（含资讯深挖 ⑤ 盘前简报 / ⑦ 风险雷达、盘前态势组、数字溯源研报、自定义信号）均已改为「按钮触发」：未点击「✦ 生成 AI 解读」绝不会调用模型、不扣 token；点击后优先命中持久化缓存，只有再点「重新生成」（`refresh=1`）才会真正请求模型并扣 token。AI 对话页仅在用户主动发送消息（或点其它页面的「问 AI 解读 →」预填提问）时调用模型。

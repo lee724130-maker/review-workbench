@@ -28,6 +28,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
   const [alerts, setAlerts] = useState<any[]>([]);
   const [unread, setUnread] = useState(0);
   const [sources, setSources] = useState<any[]>([]);
+  const [rsshub, setRsshub] = useState<any>(null);
   const [cat, setCat] = useState('全部');
   const [src, setSrc] = useState('全部来源');
   const [auto, setAuto] = useState(true);
@@ -48,11 +49,11 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
 
   const load = useCallback(async (category = cat, source = src, silent = false) => {
     try {
-      const [f, w, a, u, s] = await Promise.all([
+      const [f, w, a, u, s, r] = await Promise.all([
         intel.feed(80, category, source === '全部来源' ? undefined : source),
-        intel.watchlist(), intel.alerts(40), intel.unread(), intel.sources(),
+        intel.watchlist(), intel.alerts(40), intel.unread(), intel.sources(), intel.rsshub(),
       ]);
-      setFeed(f); setWatch(w); setAlerts(a); setUnread(u.count); setSources(s);
+      setFeed(f); setWatch(w); setAlerts(a); setUnread(u.count); setSources(s); setRsshub(r);
       if (!silent) setLastFetch(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
     } catch (e: any) { if (!silent) message.error('加载失败：' + e.message); }
   }, [cat, src]);
@@ -158,7 +159,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
     <div className="vhead">
       <div className="crumb">实时资讯工作台 / <b>情报工作台</b></div>
       <h1>情报工作台</h1>
-      <p>让资讯为你所用：14 个平台实时抓取 → 自动分类打标 → 命中你的关注词即提醒 → 点开原文、加入关注、持续追踪。此刻的资讯是决策的起点，不是噪音。</p>
+      <p>让资讯为你所用：{sources.length || 14} 个平台实时抓取 → 自动分类打标 → 命中你的关注词即提醒 → 点开原文、加入关注、持续追踪。此刻的资讯是决策的起点，不是噪音。</p>
     </div>
 
     <div className="intel-stats">
@@ -248,6 +249,12 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
           <span style={{ color: 'var(--muted)', fontSize: 10 }}>{showSources ? '收起 ▲' : '管理 ▼'}</span>
         </div>
         {showSources && <div className="source-list">
+          {rsshub && <div className={`rsshub-status ${rsshub.configured ? 'on' : ''}`} title={rsshub.hint || ''}>
+            <span className="rsshub-dot" />RSSHub 实例：{rsshub.configured
+              ? <b>{rsshub.base}</b>
+              : <span className="rsshub-off">未配置</span>}
+            <span className="rsshub-routes">{rsshub.routes?.length || 0} 条路由</span>
+          </div>}
           {REGIONS.map(region => {
             const group = sources.filter(s => s.region === region);
             if (!group.length) return null;

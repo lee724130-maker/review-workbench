@@ -511,3 +511,30 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - CDP 无头浏览器遍历全部 14 个侧栏页面 + 资讯深挖 ①-⑦ 标签来回切换，拦截 Network：LLM 请求 **0 次**；`GET /api/llm/status` 前后均为 `calls:8 / totalTokens:16178`，零增长。
 - 逐标签点击验证：⑤ 盘前简报、⑦ 风险雷达、数字溯源研报、自定义信号、盘前态势组均出现「✦ 生成 AI 解读」门控按钮；点按钮前无任何请求，点击「生成」仅发出对应接口且不带 `refresh`（CDP Fetch 拦截确认 `daily-brief` 请求，测试请求全部拦截未消耗 token）。
 - README「LLM 增强」「AI 结果持久化缓存」两节同步更新为「按钮触发 + 零自动调用」口径。
+
+## 26. 新一天开工：站内 429 提示条 + 本地 RSSHub 自搭 + akshare 可行性验证（2026-12-24）
+
+读取 md 文件（`DEVELOPMENT_PLAN.md` / `README.md` / `PROJECT.md` / `RESEARCH.md` 与 `.workbuddy-ai/memory/`）确认昨日收尾与待办；用户选择做「可选增强」三项。
+
+### 26.1 站内即时 429 提示条（已落地）
+- 新增 `apps/web/src/components/QuotaBanner.tsx`：每 8 秒只读 `GET /api/llm/status`（纯读本地 `output/llm-status.json`，零模型调用/零 token），`quotaExhausted` 为 true 时页面顶部弹出红色醒目提醒条，显示 `quotaErrors`、错误码、最近时间、累计 tokens，提示换模型/充值；提供「重新检测」「本次关闭」「今日不再提示」（localStorage 按日期记忆），新发生 429（`quotaErrors` 增加）时重新弹出；监听 `llm-status-refresh` 自定义事件。
+- `App.tsx` 在 `.device` 内、`Chrome` 下挂载 `<QuotaBanner />`；`Chat.tsx` 流式 `finally` 派发 `llm-status-refresh` 实现即时刷新；`styles.css` 新增 `.quota-banner` 等样式（渐变红底、滑入动画）。
+- 验证：CDP 模拟 `quotaExhausted:true` 后横幅正常显示且文案对齐不遮挡，「本次关闭」生效，状态文件已恢复干净；截图 `output/quota-banner.png`；build 通过。
+
+### 26.2 本地自搭 RSSHub 并正式接入（已落地）
+- 前置探测：公共 RSSHub 实例（`rsshub.app` 等）当前网络全不可达；npm 发布版 `rsshub` 要求 Node ^26.13.0，本机 Node 22 且无 Docker。
+- 本地工具链（均放 `.tools/` 并加入 `.gitignore`，不入库）：
+  1. 下载便携版 Node 26.15.1（`.tools/node26/node-v26.15.1-win-x64`）；
+  2. `git clone --depth 1 https://github.com/DIYgod/RSSHub.git .tools/rsshub-src`（39M）；
+  3. 用 Node 26 的 `corepack pnpm install` 安装 978 个依赖，并执行 `pnpm run build:routes` 生成 `assets/build/routes.js`（6.2M）；
+  4. 启动命令：`PORT=1200 CACHE_TYPE=memory NODE_ENV=production NODE_OPTIONS='--max-http-header-size=32768' corepack pnpm exec tsx lib/index.ts`（后台常驻，约 20 分钟可能被环境回收，需时重启）。
+- 接入：根 `.env` 加 `RSSHUB_BASE=http://127.0.0.1:1200`，重启后端；源从 18→24，6 条预置路由全部启用。
+- 验证：6 条路由单独 curl 均 200 且返回真实条目（20/20/20/30/19/10）；`POST /api/intel/fetch` 抓取入库 69 条，6 个 RSSHub 源分别进 20/20/20/19/30/10 条，零警告；`GET /api/intel/rsshub` 显示 `configured:true`。
+- 前端：`api/index.ts` 加 `intel.rsshub()`；`Intelligence.tsx` 加载状态并在「来源平台」展开面板顶部显示绿色 RSSHub 实例状态条（`.rsshub-status` 样式）；顺手把硬编码「14 个平台 / 18 个平台」文案改为动态/「全平台」（Intelligence/Mining/Simple）。截图 `output/rsshub-sources.png`；build 通过。
+
+### 26.3 akshare 可行性验证（仅验证，未接入后端）
+- Python 3.13 + PyPI 可达，`pip install akshare` 成功（`akshare 1.20.94`）。
+- 关键接口探测结果：
+  - **稳定可用**：`stock_lhb_detail_em` 龙虎榜(234行)、`stock_zt_pool_em` 涨停池(32行)、`stock_zt_pool_previous_em` 昨涨停(31行)、`stock_zt_pool_zbgc_em` 炸板池(18行)、`stock_hsgt_fund_flow_summary_em` 北向资金(4行)、`stock_margin_sse` 融资融券(7行)、`stock_news_global_cls` 财联社全球快讯(20行)。
+  - **受限**：东财 push2 系列（`stock_zh_a_spot_em`、`stock_fund_flow_*_em`、`stock_board_*_spot_em`）触发 `Push2RateLimitError`（当前 IP 被东财临时限流，与项目现有东财源共用 IP）。
+- 结论：akshare 可补龙虎榜/北向资金/融资融券/财联社快讯等当前无的维度，但需额外 Python 常驻桥接进程；按用户「先做可行性验证」选择，暂不接入，待用户决定接入哪些指标。临时探测脚本已清理。

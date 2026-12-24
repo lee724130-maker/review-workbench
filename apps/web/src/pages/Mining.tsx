@@ -120,7 +120,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
     <div className="vhead">
       <div className="crumb">实时资讯工作台 / <b>资讯深挖</b></div>
       <h1>资讯深挖 · 让情报为我所用</h1>
-      <p>18 个平台的原始资讯在这里被加工成三类产物：聚合（题材热度/平台分歧）、关联（归因证据/盘前简报）、挖掘（因子突变/事件演化）。每一条结论都能点开看到原始资讯证据。</p>
+      <p>全平台原始资讯在这里被加工成三类产物：聚合（题材热度/平台分歧）、关联（归因证据/盘前简报）、挖掘（因子突变/事件演化）。每一条结论都能点开看到原始资讯证据。</p>
     </div>
 
     <Tabs activeKey={tab} onChange={k => changeTab(k as TabKey)} items={items.map(i => ({ key: i.key, label: <span>{i.label}</span> }))} />
