@@ -1,6 +1,7 @@
 import { Controller, Get, Injectable, Module } from '@nestjs/common';
 import { execFile } from 'child_process';
 import * as path from 'path';
+import { repoRoot } from '../../paths';
 
 /**
  * 市场状态八宫格（借鉴 Vibe-Research 的市场状态板）
@@ -82,7 +83,7 @@ export class MarketService {
   /** 资金流向：按需调用 akshare 脚本（点按钮才跑，纯公开数据、零 LLM/零 token），内存缓存 5 分钟 */
   async getCapitalFlow(force = false) {
     if (!force && this.capitalCache && Date.now() - this.capitalCache.at < 5 * 60 * 1000) return this.capitalCache.data;
-    const script = path.join(process.cwd(), 'apps', 'api', 'scripts', 'akshare_capital.py');
+    const script = path.join(repoRoot(__dirname), 'apps', 'api', 'scripts', 'akshare_capital.py');
     const py = process.env.PYTHON_BIN || 'python';
     const data: any = await new Promise((resolve, reject) => {
       execFile(py, [script], { timeout: 30000, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (err, stdout, stderr) => {

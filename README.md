@@ -113,7 +113,7 @@ VITE_SITE_URL=https://你的域名 npm run build
 
 ## 资金流向（情绪天气页 · 按钮触发）
 
-「今日情绪天气数据」页底部新增「资金流向 · 钱往哪去」面板：由 `apps/api/scripts/akshare_capital.py` 按需调用 akshare 稳定接口（同花顺行业/概念资金净额 + 东方财富龙虎榜净买额），与「题材热度榜」对照可验证资讯热度是否有真金白银承接。后端 `GET /api/market/capital-flow`（内存缓存 5 分钟）与 `/refresh`，通过 Python 子进程按需执行、无常驻进程、不调用 LLM、零 token；前端**默认不自动加载**，点「✦ 加载资金流向」才拉取，有数据后按钮变为「刷新资金数据」。需 Python 环境已装 `akshare`（可用 `PYTHON_BIN` 指定解释器）。
+「今日情绪天气数据」页底部新增「资金流向 · 钱往哪去」面板：由 `apps/api/scripts/akshare_capital.py` 按需调用 akshare 稳定接口（同花顺行业/概念资金净额 + 东方财富龙虎榜净买额），与「题材热度榜」对照可验证资讯热度是否有真金白银承接。后端 `GET /api/market/capital-flow`（内存缓存 5 分钟）与 `/refresh`，通过 Python 子进程按需执行、无常驻进程、不调用 LLM、零 token；前端**默认不自动加载**，点「✦ 加载资金流向」才拉取，有数据后按钮变为「刷新资金数据」。需 Python 环境已装 `akshare`（可用 `PYTHON_BIN` 指定解释器）；后端路径解析与启动目录无关（从仓库根或 `apps/api` 启动均可），根 `.env` 也会被显式加载。注意 `deploy/Dockerfile.api` 默认未安装 Python/akshare，容器内该接口不可用。
 
 ## 资讯深挖
 

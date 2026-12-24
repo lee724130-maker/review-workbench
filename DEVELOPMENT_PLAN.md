@@ -553,3 +553,27 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 脚本实测：industry 90 / concept 387 / lhb 431 行，errors 空，耗时合计 <2s；龙虎榜日期正确输出 `2026-12-21` 等。
 - `GET /api/market/capital-flow` 返回结构化数据；CDP 验证打开 `#/sentiment` 页面 `capital-flow` 请求 0 次，点击「✦ 加载资金流向」后 1 次、渲染 16 行 + 龙虎榜表格，截图 `output/capital-flow.png` 布局对齐、日期正常。
 - api / web 均 build 通过。
+
+## 28. 全量回归测试与修复（2026-12-24 傍晚）
+
+用户要求「先给项目跑一遍全量回归测试」。四个本地服务在线（MySQL 3306 / RSSHub 1200 / API 3001 / Web 5174），按构建 → 接口 → 前端 → 数据四层执行。
+
+### 回归结果
+- **构建**：`npm run build -w apps/api`、`npm run build -w apps/web` 均通过（web 产物 1,009 kB / gzip 325 kB，仅 chunk 体积提示）。
+- **MCP 冒烟**：`node apps/mcp/smoke-test.mjs` 9 个只读工具全部 PASS。
+- **后端接口**：38 个 GET 接口逐个请求，37 个 200 且字段正常；唯一失败 `/api/market/capital-flow` 500（见下修复）。LLM 相关 4 个接口：`daily-brief`、`risk-ai` 命中 `ai_cache`（`cached:true`，0 token）；`topic-ai`、`ai-summary` 因模型侧返回 403 `insufficient_quota`（免费额度耗尽）自动降级为 `generator=rule` 且仍返回 200，额度状态被正确记录（`quotaExhausted:true`）。
+- **前端 CDP**：20 个路由全量加载 + 资讯深挖 ①-⑦ 标签逐个点击，0 控制台错误、0 接口失败、0 自动 LLM 请求；按钮门控齐全（研报/信号/盘前/情绪页 + 深挖 ⑤⑦）；额度提示条在全站正常显示且不遮挡布局；点「✦ 加载资金流向」前 0 请求、点击后 1 请求并渲染 16 行资金流 + 龙虎榜表格。
+- **数据与状态**：`news_feed` 3277 条（RSSHub 来源 229 条，最新 2026-12-24 09:01Z）、`source_health` 24 条、`ai_cache` 2 条（risk / daily-brief）、`chat_sessions` 1 条 / `chat_messages` 4 条（均为 12-23 遗留，本次回归零新增）、`signals` 3 个、`watchlist` 7 个、`alerts` 243 条、`trade_days` 3 天。
+
+### 发现并修复的问题（启动目录依赖）
+回归时后端以 `apps/api` 为工作目录启动（`npm run start:prod` / 容器 `WORKDIR /app/apps/api` 同样如此），暴露三处 `process.cwd()` 依赖：
+1. `market.service.ts` 拼 `apps/api/scripts/akshare_capital.py` 变成 `apps/api/apps/api/scripts/...` → 资金流接口 500；
+2. `data-source.ts` 用 `import 'dotenv/config'` 只读当前目录 `.env`，根 `.env` 未加载 → `RSSHUB_BASE` 未配置（来源退回 18、RSSHub 6 源失效）、`LLM_API_KEY` 为空；
+3. `llm-status.ts` 状态文件写到 `apps/api/output/llm-status.json`，与文档约定的根 `output/llm-status.json` 不一致。
+
+修复：新增 `apps/api/src/paths.ts` 的 `repoRoot()`（自 `__dirname` 向上找含 `workspaces` 的 `package.json`）；`data-source.ts` 改为 `dotenv.config({ path: repoRoot/.env })`（已注入环境变量优先，不覆盖）；资金流脚本与 llm-status 文件路径改用 `repoRoot()` 定位。修复后从 `apps/api` 目录重启验证：`/api/intel/rsshub` → `configured:true`、`/api/intel/sources` 24 源（6 个 RSSHub）、`/api/market/capital-flow` 200（首次 14.2s，之后 5 分钟缓存）。
+
+### 遗留说明
+- 模型免费额度已耗尽（403 `insufficient_quota`）：AI 解读/对话/点评会降级或失败，需在阿里云百炼控制台充值或等额度恢复；站内提示条已正确亮起。
+- `deploy/Dockerfile.api` 未装 Python/akshare，容器内资金流接口不可用（前端会报错提示），如需上线使用需在镜像补装并设置 `PYTHON_BIN`。
+- `dev-up.bat` 一键启动脚本尚未在真实 cmd 环境验证，未提交。

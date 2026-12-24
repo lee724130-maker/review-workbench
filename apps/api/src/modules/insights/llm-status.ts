@@ -5,6 +5,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { repoRoot } from '../../paths';
 
 export type LlmQuotaError = {
   at: string;
@@ -25,7 +26,7 @@ export type LlmStatus = {
   updatedAt: string | null;
 };
 
-const STATUS_FILE = path.join(process.cwd(), 'output', 'llm-status.json');
+const STATUS_FILE = path.join(repoRoot(__dirname), 'output', 'llm-status.json');
 
 const EMPTY: LlmStatus = {
   calls: 0, totalTokens: 0, promptTokens: 0, completionTokens: 0,

@@ -1,6 +1,11 @@
-import 'dotenv/config';
+import * as dotenv from 'dotenv';
+import * as path from 'path';
 import { DataSource } from 'typeorm';
 import { ENTITIES } from './entities';
+import { repoRoot } from './paths';
+
+// 显式加载仓库根目录的 .env（不依赖启动时的工作目录；已注入的环境变量优先，不被覆盖）
+dotenv.config({ path: path.join(repoRoot(__dirname), '.env') });
 
 export const AppDataSource = new DataSource({
   type: 'mysql',
