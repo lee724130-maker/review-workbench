@@ -20,26 +20,27 @@ import QuotaBanner from './components/QuotaBanner';
 import Simple from './pages/Simple';
 import SearchBox from './components/SearchBox';
 import { SITE_URL, SITE_HOST } from './config';
-import { message, Modal } from 'antd';
+import { message, Modal, ConfigProvider } from 'antd';
 
 const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
 
 // icon：侧栏收起时只显示的单字图标（每个页面唯一，避免「数」「复」重复）
+// group：侧栏分组标题，仅在分组首项出现
 const NAV = [
-  { id: 'chat', name: 'AI 对话', icon: '✦', cnt: '', note: '引用资讯与页面问答' },
+  { id: 'chat', name: 'AI 对话', icon: '✦', cnt: '', note: '引用资讯与页面问答', group: '智能' },
   { id: 'intelligence', name: '情报工作台', icon: '情', cnt: '', note: '实时资讯 · 命中提醒' },
   { id: 'mining', name: '资讯深挖', icon: '挖', cnt: '', note: '热度 · 因子 · 事件链' },
-  { id: 'quality', name: '数据质量', icon: '质', cnt: '', note: '三层去重 · 源健康 · 三态' },
+  { id: 'quality', name: '数据质量', icon: '质', cnt: '', note: '去重 · 源健康 · 三态' },
   { id: 'report', name: '数字溯源研报', icon: '研', cnt: '', note: '每个数字可溯源' },
   { id: 'signals', name: '自定义信号', icon: '信', cnt: '', note: '规则配置 · 命中验证' },
-  { id: 'premarket', name: '盘前态势组', icon: '盘', cnt: '3' },
-  { id: 'overview', name: '复盘归因组', icon: '归', cnt: '7' },
-  { id: 'factors', name: '因子挖掘组', icon: '因', cnt: '1' },
-  { id: 'attention', name: '今日注意力', icon: '注', cnt: '', note: '追一条消息从首发到...' },
-  { id: 'risk', name: '一键风险扫描', icon: '险', cnt: '', note: '跟踪仓全量，立案/监管' },
-  { id: 'company', name: '上市公司调研', icon: '司', cnt: '', note: '穿透到环节：产品、客...' },
-  { id: 'chain', name: '产业链挖掘', icon: '链', cnt: '', note: '上下游链条定位 全链...' },
-  { id: 'ledger', name: '复盘账本', icon: '账', cnt: '', note: '逐日归档，可回看的账' },
+  { id: 'premarket', name: '盘前态势组', icon: '盘', cnt: '3', note: '海外 · 情绪 · 注意力', group: '复盘' },
+  { id: 'overview', name: '复盘归因组', icon: '归', cnt: '7', note: '四链七链交叉归因' },
+  { id: 'factors', name: '因子挖掘组', icon: '因', cnt: '1', note: '因子突变与结构挖掘' },
+  { id: 'attention', name: '今日注意力', icon: '注', cnt: '', note: '市场状态八宫格' },
+  { id: 'risk', name: '一键风险扫描', icon: '险', cnt: '', note: '立案 · 监管 · 负面信号' },
+  { id: 'company', name: '上市公司调研', icon: '司', cnt: '', note: '产品 · 客户 · 产能' },
+  { id: 'chain', name: '产业链挖掘', icon: '链', cnt: '', note: '上下游 · 全链条定位' },
+  { id: 'ledger', name: '复盘账本', icon: '账', cnt: '', note: '逐日归档，可回看的账', group: '归档' },
 ];
 
 const PAGE_NAMES: Record<string, string> = {
@@ -47,6 +48,40 @@ const PAGE_NAMES: Record<string, string> = {
   attention: '今日注意力', risk: '一键风险扫描', company: '上市公司调研',
   chain: '产业链挖掘', ledger: '复盘账本', themes: '五档归因占比', timeline: '时序地位图',
   overseas: '海外观察员', sentiment: '今日情绪天气', source: '传播脉络', agents: 'agent 接入',
+};
+
+// 二级页面归属到侧栏的父级入口，保持侧栏高亮不丢失方向感
+const NAV_PARENT: Record<string, string> = {
+  themes: 'overview', source: 'overview', overseas: 'premarket', sentiment: 'premarket', timeline: 'factors',
+};
+
+// 全站统一的 Ant Design 主题：品牌红为主色、统一圆角与字号，避免默认蓝色与品牌色冲突
+const ANT_THEME = {
+  token: {
+    colorPrimary: '#d5343c',
+    colorInfo: '#2f6fd0',
+    colorSuccess: '#12924a',
+    colorWarning: '#c8871a',
+    colorError: '#d5343c',
+    colorText: '#1f2430',
+    colorTextSecondary: '#5b6478',
+    colorBorder: '#e2e5ec',
+    colorBorderSecondary: '#eef0f4',
+    borderRadius: 8,
+    controlHeight: 32,
+    fontSize: 13,
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+    boxShadowSecondary: '0 10px 30px rgba(24,32,52,.12)',
+  },
+  components: {
+    Button: { primaryShadow: 'none', defaultShadow: 'none', fontWeight: 500 },
+    Tabs: { inkBarColor: '#d5343c', itemSelectedColor: '#1f2430', itemHoverColor: '#d5343c', horizontalItemGutter: 26, horizontalMargin: '0 0 16px 0' },
+    Modal: { borderRadiusLG: 16, titleFontSize: 15 },
+    Switch: { colorPrimary: '#d5343c', colorPrimaryHover: '#c02a32' },
+    Tag: { borderRadiusSM: 5 },
+    Select: { optionSelectedBg: '#fdeeee' },
+    Message: { contentBg: '#fff' },
+  },
 };
 
 type ChromeProps = {
@@ -88,6 +123,7 @@ function Shell() {
   const nav = useNavigate();
   const loc = useLocation();
   const current = loc.pathname.replace('/', '') || 'chat';
+  const activeNav = NAV_PARENT[current] || current;
   const [agents, setAgents] = useState<any[]>([]);
   const [days, setDays] = useState<any[]>([]);
   const [sourceCount, setSourceCount] = useState<number>(0);
@@ -111,6 +147,29 @@ function Shell() {
       setDays(ds);
       if (ds.length) { setSelectedDate(ds[0].date); setApiDate(ds[0].date); }
     }).catch(() => {});
+  }, []);
+
+  // 全站点击水波纹（纯视觉反馈，尊重 prefers-reduced-motion）
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const target = e.target as HTMLElement | null;
+      const el = target?.closest?.('button, .btn, .chip, .quota-btn, .chat-sug, .chat-tool, .nav-item, .agent-card, .module-card, .mcell') as HTMLElement | null;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const d = Math.max(rect.width, rect.height) * 2.2;
+      const ink = document.createElement('span');
+      ink.className = 'ripple-ink';
+      ink.style.width = ink.style.height = `${d}px`;
+      ink.style.left = `${e.clientX - rect.left - d / 2}px`;
+      ink.style.top = `${e.clientY - rect.top - d / 2}px`;
+      el.appendChild(ink);
+      ink.addEventListener('animationend', () => ink.remove(), { once: true });
+      setTimeout(() => ink.remove(), 900);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
   }, []);
 
   useEffect(() => {
@@ -216,17 +275,20 @@ function Shell() {
             <div className="logo" title={collapsed ? '展开侧栏' : '实时资讯工作台'} onClick={() => { if (collapsed) toggleSidebar(); }}>✳</div>
             <div className="brand-text">
               <div className="who">实时资讯工作台</div>
-              <div className="sub">{sourceCount || 14} 个源 · 实时聚合与深挖</div>
+              <div className="sub">{sourceCount || 24} 个源 · 实时聚合与深挖</div>
             </div>
           </div>
           <nav className="nav">
-            {NAV.map((n, i) => <div key={n.id} title={n.name}
-              className={`nav-item ${current === n.id ? 'active' : ''}`}
-              onClick={() => go(n.id)}>
-              <span className="ni" style={{ background: ICON_COLORS[i % ICON_COLORS.length] }}>{n.icon}</span>
-              <span className="txt">{n.name}{n.note && <div className="note">{n.note}</div>}</span>
-              <span className="cnt">{n.cnt}</span>
-            </div>)}
+            {NAV.map((n, i) => <React.Fragment key={n.id}>
+              {n.group && <div className="nav-group-label">{n.group}</div>}
+              <div title={n.name}
+                className={`nav-item ${activeNav === n.id ? 'active' : ''}`}
+                onClick={() => go(n.id)}>
+                <span className="ni" style={{ background: ICON_COLORS[i % ICON_COLORS.length] }}>{n.icon}</span>
+                <span className="txt">{n.name}{n.note && <div className="note">{n.note}</div>}</span>
+                <span className="cnt">{n.cnt}</span>
+              </div>
+            </React.Fragment>)}
             <div className="nav-sep" />
             <div className="nav-hint">复盘账本 · 每日 12:17 自动归档<br />规律是攒出来的，不是灵感</div>
           </nav>
@@ -234,7 +296,7 @@ function Shell() {
             <span className="led" /><span className="agent-txt">agent 接入</span>
           </div>
         </aside>
-        <main className="stage" style={{ flex: 1, overflowY: 'auto', padding: '26px 34px 40px' }}><div key={refreshKey}>{page}</div></main>
+        <main className="stage"><div key={refreshKey} className="stage-inner">{page}</div></main>
       </div>
     </div>
     <Modal open={!!resultModal} title={resultModal?.title} onOk={() => setResultModal(null)} okText="知道了" footer={null} onCancel={() => setResultModal(null)}>
@@ -244,5 +306,7 @@ function Shell() {
 }
 
 export default function App() {
-  return <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Shell /></HashRouter>;
+  return <ConfigProvider theme={ANT_THEME}>
+    <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Shell /></HashRouter>
+  </ConfigProvider>;
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Spin, message } from 'antd';
+import { Modal, message } from 'antd';
 
 type AiRef = { ref: number; title: string; source?: string; url?: string; publishedAt?: string };
 type AiData = {
@@ -78,7 +78,7 @@ export default function AiPanel({
         {onAsk && <button className="btn primary" onClick={onAsk}>{askLabel}</button>}
       </div>
       <div className="ai-panel-body">
-        {loading && <div className="ai-loading"><Spin size="small" /><span>AI 正在研读工作台资料并撰写…（约 10~20 秒）</span></div>}
+        {loading && <div className="ai-loading"><span className="ai-orb" aria-hidden="true"><i /><i /><i /></span><span>AI 正在研读工作台资料并撰写…（约 10~20 秒）</span></div>}
         {!loading && error && <div className="ai-error">⚠ {error}</div>}
         {!loading && !error && data?.ai && <div className="ai-narrative">{paragraphs.map(renderPara)}</div>}
         {!loading && !error && data && !data.ai && (

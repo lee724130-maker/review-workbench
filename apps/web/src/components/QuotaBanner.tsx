@@ -63,17 +63,12 @@ export default function QuotaBanner() {
 
   const err = status.lastQuotaError;
   const when = err?.at ? new Date(err.at).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  const detail = `共 ${status.quotaErrors} 次额度错误${err?.code ? ` · 错误码 ${err.code}` : ''}${when ? ` · 最近 ${when}` : ''} · 累计用量 ${status.totalTokens.toLocaleString()} tokens。请前往阿里云百炼更换模型或充值；充值完成可点「重新检测」清除提醒。`;
 
   return <div className="quota-banner" role="alert">
     <span className="quota-icon">⚠</span>
-    <div className="quota-body">
-      <div className="quota-title">模型额度已耗尽 / 触发限流（429），AI 功能暂时不可用</div>
-      <div className="quota-detail">
-        共 {status.quotaErrors} 次额度错误{err?.code ? ` · 错误码 ${err.code}` : ''}{when ? ` · 最近 ${when}` : ''}
-        {' · '}累计用量 {status.totalTokens.toLocaleString()} tokens。
-        请前往阿里云百炼更换模型或充值后继续；充值完成可点「重新检测」清除提醒。
-      </div>
-    </div>
+    <div className="quota-title">模型额度已耗尽 / 触发限流（429），AI 功能暂时不可用</div>
+    <div className="quota-detail" title={detail}>{detail}</div>
     <div className="quota-actions">
       <button className="quota-btn" onClick={check}>重新检测</button>
       <button className="quota-btn" onClick={() => dismiss(false)}>本次关闭</button>

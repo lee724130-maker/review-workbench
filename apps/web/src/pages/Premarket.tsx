@@ -41,40 +41,42 @@ export default function Premarket({ go }: { go: (id: string) => void }) {
       <h1>盘前态势组</h1>
       <p>开盘前把海外、情绪、注意力三件事一次性摆平。每个模块由独立 Agent 负责，点卡片进入对应页面。</p>
     </div>
-    <div className="grid3">
-      {MODULES.map((m, i) => <div className="panel" key={i}
-        style={{ cursor: 'pointer', borderTop: `3px solid ${m.color}`, transition: 'transform .18s' }}
-        onClick={() => go(m.route)}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <div className="ai" style={{ background: m.color, width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, fontWeight: 500 }}>{m.icon}</div>
-          <div style={{ fontSize: 14, fontWeight: 500 }}>{m.title}</div>
+    <div className="grid3 module-grid">
+      {MODULES.map((m, i) => <div className="module-card" key={i} style={{ ['--mc' as any]: m.color }} onClick={() => go(m.route)}>
+        <div className="module-head">
+          <div className="module-ico">{m.icon}</div>
+          <div className="module-title">{m.title}</div>
         </div>
-        <p style={{ fontSize: 11.5, color: 'var(--ink2)', lineHeight: 1.65, minHeight: 52 }}>{m.desc}</p>
-        <div style={{ marginTop: 10, borderTop: '1px solid var(--line2)', paddingTop: 8 }}>
-          {m.points.map((pt, j) => <div key={j} style={{ fontSize: 11, color: 'var(--muted)', padding: '2px 0' }}>· {pt}</div>)}
-        </div>
-        <div style={{ marginTop: 10, color: m.color, fontSize: 12 }}>进入页面 ›</div>
+        <p className="module-desc">{m.desc}</p>
+        <ul className="module-points">
+          {m.points.map((pt, j) => <li key={j}>{pt}</li>)}
+        </ul>
+        <div className="module-go">进入页面 <span>›</span></div>
       </div>)}
     </div>
 
-    <div className="panel" style={{ marginTop: 18 }}>
-      <div className="brief-head">
-        <h2>隔夜资讯速览</h2>
-        {brief && <span className={`brief-gen ${brief.generator === 'llm' ? 'llm' : 'rule'}`}>
-          {brief.generator === 'llm' ? `LLM 生成 · ${brief.model}${brief.cached ? ' · 缓存' : ''}` : '规则版'}
-        </span>}
+    <div className="panel">
+      <div className="panel-head">
+        <div>
+          <div className="brief-head">
+            <h2>隔夜资讯速览</h2>
+            {brief && <span className={`brief-gen ${brief.generator === 'llm' ? 'llm' : 'rule'}`}>
+              {brief.generator === 'llm' ? `LLM 生成 · ${brief.model}${brief.cached ? ' · 缓存' : ''}` : '规则版'}
+            </span>}
+          </div>
+          <p className="cap">{brief
+            ? `由 ${brief.total} 条近 24 小时资讯成稿，按分类归档。开盘前两分钟扫一遍，知道夜里发生了什么。`
+            : '点击右上角「生成 AI 解读」后才会调用模型（未点击不消耗 token）。'}</p>
+        </div>
         <button className={`btn ${brief ? '' : 'primary'}`} onClick={() => generateBrief(!!brief)} disabled={generating}
           title={brief ? '重新调用模型生成（会消耗 token）' : '点击后才调用模型生成（会消耗 token）'}>
           {generating ? '生成中…' : brief ? '重新生成' : '✦ 生成 AI 解读'}
         </button>
       </div>
-      <p className="cap">{brief
-        ? `由 ${brief.total} 条近 24 小时资讯成稿，按分类归档。开盘前两分钟扫一遍，知道夜里发生了什么。`
-        : '点击右上角「生成 AI 解读」后才会调用模型（未点击不消耗 token）。'}</p>
       <div className="grid3">
         {brief?.sections?.slice(0, 6).map((s: any) => <div key={s.category} className="brief-section" style={{ margin: 0 }}>
           <div className="brief-title">{s.category} <span>{s.count} 条</span></div>
-          {s.points.slice(0, 3).map((n: any) => <div key={n.id} className="brief-point" style={{ fontSize: 11 }}>
+          {s.points.slice(0, 3).map((n: any) => <div key={n.id} className="brief-point">
             <span className="brief-dot" />
             {n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>{n.text.slice(0, 42)}</a> : n.text.slice(0, 42)}
           </div>)}

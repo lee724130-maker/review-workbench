@@ -69,22 +69,27 @@ function CapitalFlow() {
     } finally { setLoading(false); }
   };
 
-  return <div className="panel">
-    <div className="brief-head">
-      <h2>资金流向 · 钱往哪去</h2>
+  return <div className="panel capflow-panel">
+    <div className="panel-head">
+      <div>
+        <h2>资金流向 · 钱往哪去</h2>
+        <p className="cap">同花顺行业/概念资金净额（亿元）与东方财富龙虎榜净买额，和「题材热度榜」对照可验证资讯热度是否有真金白银承接。全部为公开数据，不调用大模型、不消耗 token。</p>
+      </div>
       <button className={`btn ${data ? '' : 'primary'}`} onClick={() => load(!!data)} disabled={loading}
         title={data ? '重新拉取最新资金数据（纯公开数据，不消耗 token）' : '点击后才拉取资金数据（不消耗 token）'}>
         {loading ? '拉取中…' : data ? '刷新资金数据' : '✦ 加载资金流向'}
       </button>
     </div>
-    <p className="cap">同花顺行业/概念资金净额（亿元）与东方财富龙虎榜净买额，和「题材热度榜」对照可验证资讯热度是否有真金白银承接。全部为公开数据，不调用大模型、不消耗 token。</p>
     {!loading && !data && <div className="ai-fallback">点击右上角「✦ 加载资金流向」后才会拉取数据（不自动调用）。</div>}
     {loading && <div className="loading"><Spin size="small" /> 正在拉取行业/概念资金流与龙虎榜…</div>}
     {data && <>
       {(data.errors || []).length > 0 && <div className="report-warn">部分数据源暂不可用：{data.errors.join('；')}</div>}
       <div className="capflow-grid">
-        <div>
-          <h3 style={{ fontSize: 12, margin: '4px 0 8px' }}>行业资金净流入 TOP</h3>
+        <div className="cf-block">
+          <h3>行业资金净流入 TOP</h3>
+          <div className="capflow-row capflow-head">
+            <span>#</span><span>板块</span><span className="cf-chg">涨跌</span><span className="cf-net">净流入</span><span className="cf-leader">领涨股</span>
+          </div>
           {data.industry?.top?.map((r, i) => <div className="capflow-row" key={i}>
             <span className="cf-idx">{i + 1}</span>
             <span className="cf-name">{r.name}</span>
@@ -94,8 +99,11 @@ function CapitalFlow() {
           </div>)}
           {!data.industry?.top?.length && <div className="muted-line">暂无行业数据</div>}
         </div>
-        <div>
-          <h3 style={{ fontSize: 12, margin: '4px 0 8px' }}>概念资金净流入 TOP</h3>
+        <div className="cf-block">
+          <h3>概念资金净流入 TOP</h3>
+          <div className="capflow-row capflow-head">
+            <span>#</span><span>板块</span><span className="cf-chg">涨跌</span><span className="cf-net">净流入</span><span className="cf-leader">领涨股</span>
+          </div>
           {data.concept?.top?.map((r, i) => <div className="capflow-row" key={i}>
             <span className="cf-idx">{i + 1}</span>
             <span className="cf-name">{r.name}</span>
@@ -106,18 +114,22 @@ function CapitalFlow() {
           {!data.concept?.top?.length && <div className="muted-line">暂无概念数据</div>}
         </div>
       </div>
-      <h3 style={{ fontSize: 12, margin: '16px 0 8px' }}>龙虎榜净买额 TOP · 近 7 日</h3>
-      <table className="tbl">
-        <thead><tr><th>代码</th><th>名称</th><th>上榜日</th><th>涨跌幅</th><th>净买额</th><th>解读</th><th>上榜原因</th></tr></thead>
-        <tbody>{data.lhb?.top?.map((r, i) => <tr key={i}>
-          <td>{r.code}</td><td style={{ fontWeight: 500 }}>{r.name}</td><td>{r.date}</td>
-          <td style={{ color: Number(r.chg) >= 0 ? 'var(--red)' : 'var(--green)' }}>{r.chg >= 0 ? '+' : ''}{r.chg}%</td>
-          <td style={{ color: Number(r.netBuy) >= 0 ? 'var(--red)' : 'var(--green)' }}>{fmtYi(r.netBuy)}</td>
-          <td style={{ color: 'var(--muted)' }}>{r.interpret}</td>
-          <td style={{ color: 'var(--muted)' }}>{(r.reason || '').slice(0, 20)}</td>
-        </tr>)}</tbody>
-      </table>
-      <div className="cap" style={{ marginTop: 8 }}>数据源：{(data.sources || []).join(' / ')} · 截至 {data.asOf}{data.cached ? ' · 缓存' : ''}。资金净额单位为亿元，龙虎榜净买额单位为元。</div>
+      <div className="cf-block cf-lhb">
+        <h3>龙虎榜净买额 TOP · 近 7 日</h3>
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>代码</th><th>名称</th><th>上榜日</th><th>涨跌幅</th><th>净买额</th><th>解读</th><th>上榜原因</th></tr></thead>
+            <tbody>{data.lhb?.top?.map((r, i) => <tr key={i}>
+              <td className="mono">{r.code}</td><td style={{ fontWeight: 600 }}>{r.name}</td><td>{r.date}</td>
+              <td style={{ color: Number(r.chg) >= 0 ? 'var(--red)' : 'var(--green)' }}>{r.chg >= 0 ? '+' : ''}{r.chg}%</td>
+              <td style={{ color: Number(r.netBuy) >= 0 ? 'var(--red)' : 'var(--green)', fontWeight: 600 }}>{fmtYi(r.netBuy)}</td>
+              <td style={{ color: 'var(--ink2)' }}>{r.interpret}</td>
+              <td style={{ color: 'var(--muted)' }}>{(r.reason || '').slice(0, 20)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <div className="cap cf-foot">数据源：{(data.sources || []).join(' / ')} · 截至 {data.asOf}{data.cached ? ' · 缓存' : ''}。资金净额单位为亿元，龙虎榜净买额单位为元。</div>
     </>}
   </div>;
 }
@@ -129,16 +141,24 @@ export default function Sentiment() {
       <h1>今日情绪天气数据</h1>
       <p>早盘与全天两级测温，市场情绪冷热先给你一个数。温度分区：0-40 偏冷 / 40-70 温和 / 70-100 过热。</p>
     </div>
-    <div className="grid2">
-      <div className="panel" style={{ borderLeft: '3px solid var(--amber)' }}>
-        <h2>早盘温度 <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>09:30-11:30</span></h2>
-        <div style={{ fontSize: 40, fontWeight: 500, color: 'var(--amber)', lineHeight: 1.1 }}>46<span style={{ fontSize: 15, color: 'var(--muted)' }}>°</span></div>
-        <p style={{ fontSize: 11.5, color: 'var(--ink2)', marginTop: 6 }}>温和偏暖 · 开盘情绪修复，题材承接尚可</p>
+    <div className="temp-grid">
+      <div className="panel temp-card warm">
+        <div className="temp-head">
+          <h2>早盘温度</h2>
+          <span className="temp-range">09:30 – 11:30</span>
+        </div>
+        <div className="temp-num">46<span>°</span></div>
+        <p className="temp-desc">温和偏暖 · 开盘情绪修复，题材承接尚可</p>
+        <div className="temp-zone"><span className="tz-pill warm">温和区</span>0–40 偏冷 · 40–70 温和 · 70–100 过热</div>
       </div>
-      <div className="panel" style={{ borderLeft: '3px solid var(--blue)' }}>
-        <h2>全天温度 <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 400 }}>收盘定格</span></h2>
-        <div style={{ fontSize: 40, fontWeight: 500, color: 'var(--blue)', lineHeight: 1.1 }}>72<span style={{ fontSize: 15, color: 'var(--muted)' }}>°</span></div>
-        <p style={{ fontSize: 11.5, color: 'var(--ink2)', marginTop: 6 }}>进入过热区 · 午后情绪升温，注意高位分歧</p>
+      <div className="panel temp-card cool">
+        <div className="temp-head">
+          <h2>全天温度</h2>
+          <span className="temp-range">收盘定格</span>
+        </div>
+        <div className="temp-num">72<span>°</span></div>
+        <p className="temp-desc">进入过热区 · 午后情绪升温，注意高位分歧</p>
+        <div className="temp-zone"><span className="tz-pill hot">过热区</span>0–40 偏冷 · 40–70 温和 · 70–100 过热</div>
       </div>
     </div>
     <div className="panel">
@@ -148,11 +168,12 @@ export default function Sentiment() {
     </div>
     <div className="panel">
       <h2>情绪构成指标</h2>
-      <div className="grid2">
-        {METRICS.map((m, i) => <div className="barrow" key={i} style={{ gridTemplateColumns: '90px 1fr 70px' }}>
-          <span className="lbl">{m.k}</span>
-          <span style={{ color: m.up ? 'var(--red)' : 'var(--green)', fontSize: 12 }}>{m.v}</span>
-          <span style={{ textAlign: 'right', color: 'var(--muted)', fontSize: 11 }}>{m.d}</span>
+      <div className="cap">涨停 / 跌停 / 连板高度 / 炸板率，与前一交易日对比。</div>
+      <div className="metric-grid">
+        {METRICS.map((m, i) => <div className="metric-card" key={i}>
+          <span className="metric-k">{m.k}</span>
+          <span className="metric-v" style={{ color: m.up ? 'var(--red)' : 'var(--green)' }}>{m.v}</span>
+          <span className="metric-d">{m.d}</span>
         </div>)}
       </div>
     </div>

@@ -128,37 +128,47 @@ export default function Mining({ go }: { go: (id: string) => void }) {
     {loading && <div className="loading"><Spin size="small" /> 正在分析 {heat?.total || '…'} 条资讯…</div>}
 
     {!loading && tab === 'heat' && heat && <div className="mining-grid">
-      <div className="panel">
-        <h2>题材热度榜 · 四因子动态权重</h2>
-        <p className="cap">热度由覆盖度 / 爆发速度 / 持续时长 / 媒体覆盖四因子按动态权重合成（{heat.model}）。共分析 {heat.total} 条资讯（已剔除异常旧数据）。点题材名查看全部命中资讯。</p>
-        {heat.weights && <div className="weightbar">
-          <span>动态权重</span>
-          <span>覆盖度 {heat.weights.coverage}%</span>
-          <span>爆发速度 {heat.weights.burst}%</span>
-          <span>持续时长 {heat.weights.persistence}%</span>
-          <span>媒体覆盖 {heat.weights.breadth}%</span>
-        </div>}
-        <div className="barrow" style={{ gridTemplateColumns: '124px 1fr 44px 42px 40px', color: 'var(--muted)', fontSize: 10 }}>
-          <span>题材</span><span>热度 / 四因子</span><span>热度</span><span>条数</span><span>24h</span>
-        </div>
-        {heat.topics.filter((t: any) => t.count > 0).map((t: any) => <div key={t.name}>
-          <div className="barrow" style={{ gridTemplateColumns: '124px 1fr 44px 42px 40px' }}>
-            <span className="heat-label"><span className="lbl" style={{ cursor: 'pointer', color: 'var(--blue)' }} onClick={() => openTopic(t.name)}>{t.name}</span>
-            <button className="report-mini" title="生成该题材的溯源研报" onClick={() => go(`report?topic=${encodeURIComponent(t.name)}`)}>研报</button></span>
-            <span className="track"><span className="fill" style={{ width: `${t.heat}%`, background: t.color }} /></span>
-            <span className="pct">{t.heat}</span>
-            <span className="num">{t.count}</span>
-            <span className="num">{t.fresh}</span>
+      <div className="panel heat-panel">
+        <div className="panel-head">
+          <div>
+            <h2>题材热度榜 · 四因子动态权重</h2>
+            <p className="cap">热度由覆盖度 / 爆发速度 / 持续时长 / 媒体覆盖四因子按动态权重合成（{heat.model}）。共分析 {heat.total} 条资讯（已剔除异常旧数据）。点题材名查看全部命中资讯。</p>
           </div>
-          {t.factors && <div className="factor-row" style={{ marginLeft: 136 }} title="覆盖度 / 爆发 / 持续 / 媒体覆盖">
-            {(['coverage', 'burst', 'persistence', 'breadth'] as const).map((k, i) => (
-              <span className="factor" key={k}>
-                <i style={{ width: `${t.factors[k]}%`, background: t.color, opacity: 0.45 + i * 0.15 }} />
-                <em>{['覆', '爆', '续', '媒'][i]} {t.factors[k]}</em>
-              </span>
-            ))}
-          </div>}
-        </div>)}
+        </div>
+        {heat.weights && <div className="weightbar">
+          <span className="wb-title">动态权重</span>
+          <span className="wb-item"><i style={{ background: '#2f6fd0' }} />覆盖度 <b>{heat.weights.coverage}%</b></span>
+          <span className="wb-item"><i style={{ background: '#c8871a' }} />爆发速度 <b>{heat.weights.burst}%</b></span>
+          <span className="wb-item"><i style={{ background: '#12924a' }} />持续时长 <b>{heat.weights.persistence}%</b></span>
+          <span className="wb-item"><i style={{ background: '#7b61c9' }} />媒体覆盖 <b>{heat.weights.breadth}%</b></span>
+        </div>}
+        <div className="heat-list">
+          <div className="heat-row heat-row-head">
+            <span>#</span>
+            <span>题材</span>
+            <span>热度分布</span>
+            <span className="heat-score-col">热度</span>
+            <span className="heat-factor-col">四因子</span>
+            <span className="heat-num">条数</span>
+            <span className="heat-num">24h</span>
+          </div>
+          {heat.topics.filter((t: any) => t.count > 0).map((t: any, idx: number) => <div className="heat-row" key={t.name}>
+            <span className="heat-rank">{String(idx + 1).padStart(2, '0')}</span>
+            <span className="heat-topic">
+              <span className="lbl" style={{ cursor: 'pointer', color: 'var(--blue)' }} onClick={() => openTopic(t.name)}>{t.name}</span>
+              <button className="report-mini" title="生成该题材的溯源研报" onClick={() => go(`report?topic=${encodeURIComponent(t.name)}`)}>研报</button>
+            </span>
+            <span className="heat-bar"><span className="heat-fill" style={{ width: `${t.heat}%`, background: t.color }} /></span>
+            <span className="heat-score" style={{ color: t.color }}>{t.heat}</span>
+            <span className="heat-factors" title={t.factors ? `覆盖度 ${t.factors.coverage} · 爆发 ${t.factors.burst} · 持续 ${t.factors.persistence} · 媒体 ${t.factors.breadth}` : ''}>
+              {t.factors && (['coverage', 'burst', 'persistence', 'breadth'] as const).map((k, i) => (
+                <i key={k} style={{ height: `${Math.max(16, t.factors[k])}%`, background: t.color, opacity: 0.4 + i * 0.18 }} />
+              ))}
+            </span>
+            <span className="heat-num">{t.count}</span>
+            <span className="heat-num">{t.fresh}</span>
+          </div>)}
+        </div>
         <div className="actions">
           <button className="btn" onClick={() => applyToPage('今日注意力', 'attention')}>把热度榜带到「今日注意力」→</button>
         </div>
@@ -323,7 +333,7 @@ export default function Mining({ go }: { go: (id: string) => void }) {
       </div>
     </div>}
 
-    {!loading && tab === 'risk' && radar && <div className="mining-grid">
+    {!loading && tab === 'risk' && radar && <div className="mining-grid risk-grid">
       <AiPanel
         title="AI 风险解读"
         subtitle="由大模型基于右侧风险雷达的真实高风险/中风险资讯生成，给出风险面概述、重点信号与应对提示；引用编号经校验。"

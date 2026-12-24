@@ -185,7 +185,8 @@ ${r.references.map(x => `<div class="ref"><b>[${x.ref}]</b> ${x.title}<span clas
 
       <div className="panel">
         <h2>四因子状态</h2>
-        <div className="claim-grid">
+        <p className="cap">覆盖度 / 爆发速度 / 持续时长 / 媒体覆盖，与上方关键数字同源可溯源。</p>
+        <div className="claim-grid compact">
           {Object.entries(report.factors).map(([k, c]) => <ClaimCard key={k} claim={c} refs={report.references} onRef={openRef} />)}
         </div>
       </div>

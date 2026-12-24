@@ -577,3 +577,38 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 - 模型免费额度已耗尽（403 `insufficient_quota`）：AI 解读/对话/点评会降级或失败，需在阿里云百炼控制台充值或等额度恢复；站内提示条已正确亮起。
 - `deploy/Dockerfile.api` 未装 Python/akshare，容器内资金流接口不可用（前端会报错提示），如需上线使用需在镜像补装并设置 `PYTHON_BIN`。
 - `dev-up.bat` 一键启动脚本尚未在真实 cmd 环境验证，未提交。
+
+## 29. 前端设计系统 v2 重构（2026-12-24 晚，按 premium-ui-kit skill）
+
+用户反馈「页面有些部分展示效果比较杂乱」，要求使用本地新增的前端样式 skill 优化布局与内部组件格局。加载 `premium-ui-kit` skill 后，按其「统一 token + 克制动效 + 不破坏原有设计系统」的原则做了全站 UI 重构，未改动任何业务逻辑与数据流。
+
+### 设计 token 与动效语言（styles.css 追加 ~520 行）
+- 新增 token：`--radius-sm/--radius/--radius-lg`、`--shadow-1/2/3`、`--ease-out: cubic-bezier(.16,1,.3,1)`、`--ease-spring`、`--dur-fast/.16s`、`--dur .24s`、`--dur-slow .36s`、`--content-max:1320px`、`--violet:#6a5cf0`。
+- 动效（克制、统一 easing、均支持 `prefers-reduced-motion` 降级）：
+  - 点击水波纹 `.ripple-ink`：`App.tsx` 全局 `pointerdown` 委托，作用于 `button / .btn / .chip / .quota-btn / .chat-sug / .chat-tool / .nav-item / .agent-card / .module-card / .mcell`；
+  - 页面进场 `@keyframes page-in`：`.stage-inner` 随路由切换淡入上移；
+  - AI 思考球 `.ai-orb`（conic-gradient + 自转/脉冲）：替换 `AiPanel` 的 AntD `Spin`；
+  - AI 面板 `::before` 流光描边（`mask-composite: exclude`），`.is-llm` 态点亮。
+
+### 全局骨架与导航（App.tsx）
+- 引入 `ConfigProvider` + `ANT_THEME`：`colorPrimary:#d5343c`、`colorInfo:#2f6fd0`、`borderRadius:8`、`controlHeight:32`、`fontSize:13`，并覆盖 Button/Tabs/Modal/Switch/Tag/Select/Message 组件级 token，AntD 控件与自研样式统一为品牌红。
+- 侧栏分组：`NAV` 增加 `group`（智能 / 复盘 / 归档），渲染 `.nav-group-label` 小标题；`.nav-item.active` 改为品牌红渐变 + 左侧色条 + `.ni` 圆角图标底；折叠态 64px；矮屏（`max-height:940px`）隐藏 `.nav-hint` 压缩间距。
+- 二级页面侧栏归属：新增 `NAV_PARENT`（themes/source→overview，overseas/sentiment→premarket，timeline→factors），二级页面打开时父级导航保持高亮。
+- 内容容器 `.stage` 径向渐变 + `.stage-inner` 限宽 `--content-max` 居中；顶栏 56px 毛玻璃、`.url` 输入 34px；滚动条 9px 细条、`::selection`、`:focus-visible` 焦点环。
+- `QuotaBanner` 改为紧凑单行（图标 + 标题 + 省略号详情悬停看全文 + 操作按钮），高度压到 40px，窄屏自动折行。
+
+### 各页面格局重构
+- **资讯深挖 `Mining.tsx`**：题材热度榜由散乱表格改为 `.heat-list / .heat-row` 固定列网格（序号 / 题材名+研报按钮 / 热力条 / 分值 / 四因子迷你柱 / 条数 / 24h），表头带「热度分布 / 热度 / 四因子」；权重说明条改 `.wb-item` 带色点；风险雷达 `.risk-grid` 两栏；面板统一 `.panel-head`。
+- **情绪天气 `Sentiment.tsx`**：温度卡改 `.temp-grid / .temp-card(.warm/.cool)` 分区着色（区间、数值、描述、温度带胶囊）；情绪指标改 `.metric-grid / .metric-card`；`CapitalFlow` 面板加 `.panel-head`、`.capflow-head` 表头、`.tbl-wrap`、`.mono` 代码列、`.cf-lhb`、`.cf-foot`。
+- **盘前速览 `Premarket.tsx`**：三张入口卡改 `.module-card`（`--mc` 主题色、图标块、标题、说明、要点列表、`module-go` 箭头），隔夜资讯面板统一 `.panel-head`。
+- **研报 `Report.tsx`**：四因子状态补 `.cap` 说明，`claim-grid` 加 `compact` 紧凑卡；工具栏 `.report-toolbar` sticky。
+- **情报工作台**：`.intel-stats` 分隔线统计、`.intel-grid` 三栏（240/1fr/286）、`.feed-item.matched` 渐变高亮、`.alert-item` 左侧色条。
+- **数据质量**：`.quality-stats` 五列 KPI 栅格（各卡左侧色条区分指标）、`.quality-grid` 1.15fr/.85fr。
+- **信号 `Signals`**：`.sig-cond` 改 7 列 grid（状态/名称/阈值/当前/判定/描述/操作），≤1200px 隐藏描述列。
+- **八宫格**：`.mcell` 最小高 150px、hover 上浮、`.mcenter` 加阴影层次。
+- 其余：归因卡片 `.cards` 改 `auto-fill minmax(330px,1fr)`；AntD 覆写（Input 8px + 焦点环、Tabs 2px 品牌红 ink bar、Modal 16px 圆角、Select 下拉 12px、Message 10px、Spin 品牌红）。
+
+### 验证
+- `npm run build -w apps/web` 通过（CSS 96.67 kB / gzip 18.74 kB，JS 1,012 kB / gzip 326 kB）。
+- CDP 回归（20 路由 + 资金流点击 + 深挖 7 标签 + 侧栏折叠）：控制台错误 0、接口失败 0、自动 LLM 请求 0；额度条全站高度 40px；按钮门控齐全；深挖 7 标签切换正常；资金流点击后渲染 18 行 + 龙虎榜 10 行；侧栏折叠正常；二级页面侧栏父级高亮生效。
+- 逐页截图核对：overview / intelligence / mining / sentiment / quality / report / attention / signals / premarket / ledger / chat / themes / overseas / risk / agents 布局整齐，无溢出、无错位、无重叠。临时回归与截图脚本已清理。
