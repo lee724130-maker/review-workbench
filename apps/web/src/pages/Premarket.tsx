@@ -4,7 +4,7 @@ import { message } from 'antd';
 
 const MODULES = [
   {
-    icon: '海', color: '#c8871a', title: '海外观察员', route: 'overseas',
+    icon: '海', color: '#a3640c', title: '海外观察员', route: 'overseas',
     desc: '隔夜的海外市场它替你守着，开盘前你已知道夜里发生过什么。',
     points: ['三大指数收盘与涨跌分布', '板块明细：涨幅前 10 / 跌幅前 4', '纳指近 67 个交易日走势'],
   },

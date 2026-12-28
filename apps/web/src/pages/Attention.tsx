@@ -12,7 +12,7 @@ function fmtTime(v?: string | null) {
 }
 
 const ZONE_COLOR: Record<string, string> = {
-  '冰点': '#2f6fd0', '偏冷': '#3a8f8f', '中性': '#6b7a90', '偏暖': '#c8871a', '过热': '#d5343c',
+  '冰点': '#2f6fd0', '偏冷': '#247878', '中性': '#566274', '偏暖': '#a3640c', '过热': '#d5343c',
 };
 
 function MarketCell({ c }: { c: any }) {
@@ -41,7 +41,7 @@ function CenterCell({ t }: { t: any }) {
       </div>
     );
   }
-  const color = ZONE_COLOR[t.zone] || '#6b7a90';
+  const color = ZONE_COLOR[t.zone] || '#566274';
   const f = t.factors || {};
   return (
     <div className="mcell mcenter" style={{ borderColor: color }} title={`${t.source}`}>

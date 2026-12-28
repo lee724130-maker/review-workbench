@@ -49,7 +49,7 @@ export default function Ledger({ refreshKey }: { refreshKey: number }) {
           const open = expanded === r.id;
           return <div className="tl-node" key={r.id}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="tag" style={{ background: isSession ? 'var(--green-soft)' : 'var(--red-soft)', color: isSession ? 'var(--green)' : 'var(--red)' }}>
+              <span className="tag" style={{ background: isSession ? 'var(--green-soft)' : 'var(--red-soft)', color: isSession ? 'var(--green)' : '#b3252c' }}>
                 {isSession ? '会话录制' : '一键复盘'}
               </span>
               <div className="t" style={{ margin: 0 }}>#{r.id} · {dayOf(r.tradeDayId)}</div>

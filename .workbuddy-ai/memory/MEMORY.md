@@ -12,6 +12,7 @@
 - 全站 LLM 仅 5 个入口，均按钮触发、未点击零调用：dailyBrief、topicAi、riskAi、aiSummary、streamChat；结果落 `ai_cache`。模型非推理模型（无 reasoning_content）。
 - 自动化脚本：`scripts/regress.mjs`（回归）、`scripts/ui-audit.mjs`（样式巡检，playwright-core 路径见脚本内 candidates）。巡检/回归不要触发 LLM；测试产生的 chat 会话要删除。
 - 待办：`dev-up.bat` 未在真实 cmd 验证（未提交）；`deploy/Dockerfile.api` 未装 Python/akshare；P0 部署等用户提供服务器信息；UI 优化后续可把对话页「深度思考」开关按模型能力隐藏、精简提示词省 token。
+- 环境注意：便携 Python 的 akshare 曾因环境重置丢失，资金流 500 时先 `python -c "import akshare"` 检查并 `pip install akshare`。样式巡检基线已存 `ui-audit/baseline/`（2026-12-28，0 错误 0 警告），后续巡检会自动 diff。
 
 ## 约定
 - 前端 UI 按 `premium-ui-kit` skill（统一 token + 克制动效，支持 prefers-reduced-motion），改动后跑构建 + 截图核对。

@@ -239,7 +239,7 @@ export default function Signals() {
           </div>
           <div className="sig-actions">
             <span className="sig-switch-label">{sig.enabled ? '启用' : '停用'}</span>
-            <Switch size="small" checked={sig.enabled} onChange={v => toggleSignal(sig.id, v)} />
+            <Switch checked={sig.enabled} onChange={v => toggleSignal(sig.id, v)} />
             <button className="btn" onClick={() => removeSignal(sig.id, sig.name)}>删除</button>
           </div>
         </div>

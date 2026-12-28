@@ -22,7 +22,7 @@ import SearchBox from './components/SearchBox';
 import { SITE_URL, SITE_HOST } from './config';
 import { message, Modal, ConfigProvider } from 'antd';
 
-const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
+const ICON_COLORS = ['#c62f36', '#1b6fa8', '#a3640c', '#6a4fc0', '#0b7a3d', '#b5521a', '#247878', '#566274'];
 
 // icon：侧栏收起时只显示的单字图标（每个页面唯一，避免「数」「复」重复）
 // group：侧栏分组标题，仅在分组首项出现
@@ -60,8 +60,8 @@ const ANT_THEME = {
   token: {
     colorPrimary: '#d5343c',
     colorInfo: '#2f6fd0',
-    colorSuccess: '#12924a',
-    colorWarning: '#c8871a',
+    colorSuccess: '#0b7a3d',
+    colorWarning: '#a3640c',
     colorError: '#d5343c',
     colorText: '#1f2430',
     colorTextSecondary: '#5b6478',
@@ -128,7 +128,7 @@ function Shell() {
   const [days, setDays] = useState<any[]>([]);
   const [sourceCount, setSourceCount] = useState<number>(0);
   const [selectedDate, setSelectedDate] = useState('');
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [recording, setRecording] = useState(false);
@@ -147,6 +147,15 @@ function Shell() {
       setDays(ds);
       if (ds.length) { setSelectedDate(ds[0].date); setApiDate(ds[0].date); }
     }).catch(() => {});
+  }, []);
+
+  // 窄屏（≤900px）自动收起侧栏为图标条，避免移动端侧栏占满屏幕
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)');
+    const apply = () => { if (mq.matches) setCollapsed(true); };
+    apply();
+    mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
   }, []);
 
   // 全站点击水波纹（纯视觉反馈，尊重 prefers-reduced-motion）

@@ -5,11 +5,11 @@ import { message, Modal, Input, Select, Button } from 'antd';
 
 const CATS = ['全部', '综合', '政策', '海外', '科技', '公司', '新能源'];
 const CAT_COLOR: Record<string, string> = {
-  政策: '#7b61c9', 海外: '#d9752b', 科技: '#2f6fd0', 公司: '#12924a', 新能源: '#c8871a', 综合: '#9aa2b1',
+  政策: '#6a4fc0', 海外: '#b5521a', 科技: '#2f6fd0', 公司: '#0b7a3d', 新能源: '#a3640c', 综合: '#667085',
 };
 const REGIONS = ['国内财经', '海外', '自媒体'];
 const REGION_COLOR: Record<string, string> = {
-  国内财经: '#d5343c', 海外: '#2f6fd0', 自媒体: '#7b61c9',
+  国内财经: '#d5343c', 海外: '#2f6fd0', 自媒体: '#6a4fc0',
 };
 
 function fmtTime(iso: string) {
@@ -289,7 +289,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
             const matched: string[] = (() => { try { return JSON.parse(n.matchedWatch || '[]'); } catch { return []; } })();
             return <div className={`feed-item ${matched.length ? 'matched' : ''}`} key={n.id} onClick={() => setDetail(n)}>
               <div className="feed-top">
-                <span className="feed-cat" style={{ background: CAT_COLOR[n.category] || '#9aa2b1' }}>{n.category}</span>
+                <span className="feed-cat" style={{ background: CAT_COLOR[n.category] || '#667085' }}>{n.category}</span>
                 <span className="feed-time">{fmtTime(n.publishedAt)}</span>
                 <span className="feed-src">{n.source}</span>
               </div>
@@ -319,7 +319,7 @@ export default function Intelligence({ go }: { go?: (id: string) => void }) {
 
     <Modal open={!!detail} onCancel={() => setDetail(null)} footer={null} title="资讯详情" width={560}>
       {detail && <div className="detail-box">
-        <div className="feed-cat" style={{ background: CAT_COLOR[detail.category] || '#9aa2b1' }}>{detail.category}</div>
+        <div className="feed-cat" style={{ background: CAT_COLOR[detail.category] || '#667085' }}>{detail.category}</div>
         <h3>{detail.title}</h3>
         <div className="detail-meta">来源：{detail.source} · {fmtTime(detail.publishedAt)}</div>
         {detail.summary && <p className="detail-summary">{detail.summary}</p>}

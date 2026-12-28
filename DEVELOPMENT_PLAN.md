@@ -640,3 +640,34 @@ review-workbench/                 ← git 仓库根目录（即本项目根）
 2. **样式巡检**：按《D:/前端工具/前端样式合作巡检方案.md》落地 `scripts/ui-audit.mjs`（`npm run audit:ui`）——playwright-core + 系统 Chrome 无头渲染 20 个页面 × 1440/1024/430 三档宽度，逐页 `#/<route>` 切换（不依赖侧栏点击）；检查横向溢出、元素越界、文字截断、侧栏遮挡（`.sidebar` vs `.stage`）、可点击区域 <24px、WCAG AA 对比度（渐变背景跳过）、运行时报错（过滤 favicon）、空视图（`.stage-inner`）；截图 + `ui-audit/ui-audit-report.md`，支持 `--baseline` 基线 diff 与 `--views/--widths` 局部巡检。只读巡检不点击 AI 按钮、不触发 LLM；后端 3001 需在线，前端不在线时自动拉起。冒烟跑 `--views chat,mining --widths 1440` 正常出报告（已发现 `.ni` 侧栏图标对比度 12 条 warn，留待下次巡检后统一修）。
 - `.gitignore` 增加 `ui-audit/`；根 `package.json` 增加 `regress`、`audit:ui` 脚本；README 增加「质量检查脚本」章节；新增 `.workbuddy-ai/memory/MEMORY.md` 固化下次开工前置流程。
 - 今日收尾状态：git 已提交推送至 `707e9be`（本轮脚本与文档另提交），服务四端口在线，临时脚本/截图已清理，`dev-up.bat` 仍未验证未提交。
+
+## 32. 新一天开工前置检查与修复（2026-12-28）
+
+按第 31 节约定，正式动工前先跑全量回归 + 样式巡检，修完问题再动工。
+
+### 环境恢复
+- 四个服务均已被环境回收（3306/1200/3001/5174 全 CLOSED），按顺序重启：MySQL（`mysqld --basedir=... --datadir=.mysql/data --port=3306`）→ RSSHub（`.tools/rsshub-src` + 便携 Node 26，:1200）→ API（`apps/api` 下 `npm run start:prod`）→ Web（`apps/web` 下 `npx vite --host 127.0.0.1 --port 5174`）。
+- 便携 Python 环境被重置，`akshare` 丢失导致 `/api/market/capital-flow` 500 → `pip install akshare`（1.20.97）重装后接口恢复（200，generator=akshare，industry top 8 / lhb top 10，约 5s）。
+
+### 首轮回归：45 PASS / 1 FAIL
+- 唯一失败：`/api/market/capital-flow` HTTP 500（`ModuleNotFoundError: No module named 'akshare'`，非代码问题）。重装后重跑 **46 PASS / 0 FAIL**。
+
+### 首轮样式巡检：0 错误 / 386 警告
+全部为 warn，无布局类错误（无横向溢出/越界/截断/遮挡）；两类：
+1. **对比度不足 360 条**：主因 `--muted` 浅灰（#8a93a6 在白/浅灰底仅 2.9–3.1:1）；侧栏 8 色图标白字（2.7–4.4:1）；分类徽标白字（#9aa2b1/#c8871a/#12924a 等 2.6–4.0:1）；浅绿/浅红底上的绿色/红色文字（3.7/4.25:1）；AntD 绿色/橙色 Tag（3.37/3.34:1）。
+2. **点击区域过小 26 条**：signals 页 InputNumber 上下箭头 1×15px、Switch small 28×16px；risk 页新闻链接高 15px；chat 页 430 宽时 chat-tool 被压到 22px。
+3. 额外发现（截图核对）：≤900px 窄屏侧栏仍展开占满屏幕（430px 下主内容被挤到右侧），巡检未报但体验不可用。
+
+### 修复
+- **颜色 token 调深（满足 WCAG AA ≥4.5:1）**：`--muted` #8a93a6→#667085（两处 :root）；`--green` #12924a/#0f8f48→#0b7a3d；`--amber` #c8871a→#a3640c；`--ink2` 不变。
+- **彩色徽标/图标底色加深**：`ICON_COLORS`（App/Overview）8 色 → #c62f36/#1b6fa8/#a3640c/#6a4fc0/#0b7a3d/#b5521a/#247878/#566274；`CAT_COLOR`（Intelligence 6 类 + fallback #667085）；Premarket 模块色；Attention `ZONE_COLOR` 偏冷/中性/偏暖；notify-type wecom/feishu；temp-card warm；AntD `colorSuccess/colorWarning`。
+- **浅底红/绿字单独加深**：`.nav-item .cnt`、`.chip.on`、`.sig-bt-day`/`.on`、`.watch-type`、`.qbadge.fail`、`.sig-badge.hit`、`.feed-tags`、Ledger 内联标签；`.ant-tag-green`→#1f7a0a、`.ant-tag-orange`→#a04f00（!important 覆盖 AntD 后注入样式）。
+- **后端风险雷达等级色**（insights.service.ts）：中 #c8871a→#a3640c、低 #9aa2b1→#667085。
+- **点击区域**：signals 去掉 `Switch size="small"` 并全局 `.ant-switch` 高 24px（handle 20px、checked 偏移 calc(100% - 22px)）；`.ant-input-number-handler-wrap{display:none !important}`（输入框不再显示 1px 宽箭头）；risk 页新闻链接 `display:inline-block; line-height:24px`；`.chat-tool{min-width:28px; justify-content:center}`；`.sig-news-item{display:flex; align-items:center; min-height:24px}`。
+- **窄屏侧栏**：`App.tsx` 初始 `collapsed = window.innerWidth <= 900`，并监听 `matchMedia('(max-width: 900px)')` 变化自动折叠为 64px 图标条，430px 下主内容完整可用。
+
+### 验证
+- 巡检：386 → 66 → 4 → **0 错误 / 0 警告**（60 张截图；`--baseline` 已存 60 张基线）。
+- 回归：**46 PASS / 0 FAIL**（news_feed=4254、source_health=24、ai_cache=4、chat_sessions=2、chat_messages=6、signals=3、watchlist=7、alerts=303、trade_days=3；LLM model=agnes-3.0-flash calls=17 tokens=96614 quotaErrors=0，未消耗 token）。
+- api / web 构建通过；截图核对 chat/signals @430、signals @1440 正常。
+- 临时明细脚本已清理；`dev-up.bat` 仍未验证未提交。

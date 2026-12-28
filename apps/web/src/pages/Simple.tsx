@@ -46,7 +46,7 @@ export default function Simple({ kind, agents = [], go }: { kind: string; agents
       {radar && radar.levels.map((lv: any) => lv.count > 0 && <div key={lv.level} style={{ marginBottom: 14 }}>
         <div style={{ fontSize: 12.5, fontWeight: 500, color: lv.color, marginBottom: 6 }}>{lv.level}风险 · {lv.count} 条</div>
         {lv.items.slice(0, 5).map((n: any) => <div key={n.id} style={{ padding: '7px 0', borderBottom: '1px solid var(--line2)' }}>
-          {n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontSize: 11.5, textDecoration: 'none' }}>{n.title} ↗</a>
+          {n.url ? <a href={n.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ink)', fontSize: 11.5, textDecoration: 'none', display: 'inline-block', lineHeight: '24px' }}>{n.title} ↗</a>
             : <span style={{ color: 'var(--ink)', fontSize: 11.5 }}>{n.title}</span>}
           <div style={{ fontSize: 9.5, color: 'var(--muted)', marginTop: 2 }}>{n.signal} · {n.source}</div>
         </div>)}

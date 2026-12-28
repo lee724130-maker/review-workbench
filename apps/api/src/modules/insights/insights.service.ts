@@ -175,8 +175,8 @@ export class InsightsService {
     return {
       levels: [
         { level: '高', color: '#d5343c', count: groups['高'].length, items: groups['高'].slice(0, 8) },
-        { level: '中', color: '#c8871a', count: groups['中'].length, items: groups['中'].slice(0, 8) },
-        { level: '低', color: '#9aa2b1', count: groups['低'].length, items: groups['低'].slice(0, 8) },
+        { level: '中', color: '#a3640c', count: groups['中'].length, items: groups['中'].slice(0, 8) },
+        { level: '低', color: '#667085', count: groups['低'].length, items: groups['低'].slice(0, 8) },
       ],
       generatedAt: new Date().toISOString(),
     };

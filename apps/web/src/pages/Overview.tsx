@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { message } from 'antd';
 import { runPipeline, insights } from '../api';
 
-const ICON_COLORS = ['#d5343c', '#2f9fd0', '#c8871a', '#7b61c9', '#12924a', '#d9752b', '#3a8f8f', '#6b7a90'];
+const ICON_COLORS = ['#c62f36', '#1b6fa8', '#a3640c', '#6a4fc0', '#0b7a3d', '#b5521a', '#247878', '#566274'];
 
 export default function Overview({ agents, go }: { agents: any[]; go: (id: string) => void }) {
   const [running, setRunning] = useState(false);
